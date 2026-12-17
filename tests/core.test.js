@@ -138,9 +138,9 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
 }
 
 {
-  require('../app/js/topics3.js'); require('../app/js/topics4.js');
+  require('../app/js/topics3.js'); require('../app/js/topics4.js'); require('../app/js/topics5.js');
   const V = require('../app/js/value.js');
-  for (const id of ['algfrac', 'rateineq', 'logineq', 'sysexp', 'quadri', 'sinecos', 'rounds', 'space3d']) {
+  for (const id of ['algfrac', 'rateineq', 'logineq', 'sysexp', 'quadri', 'sinecos', 'rounds', 'space3d', 'absval', 'disc', 'extroot', 'antideriv', 'param']) {
     assert(Gen.kinds(id).length >= 4, id + ' ' + Gen.kinds(id));
     assert(Content[id].length === 6, id);
     for (const kind of Gen.kinds(id)) for (let i = 0; i < 1500; i++) {

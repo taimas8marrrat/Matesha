@@ -3,9 +3,9 @@
    The specifications give no task count per theme, so points are split evenly: an ASSUMPTION. */
 (function (root) {
   const PROFILE = ['order fracAdd fracMul decimals roots', 'powers', 'trig trigid radians', 'brackets squares factor algfrac',
-    'linear quad rateq', 'trigeq irrat', 'expeq logeq logs logprops', 'system nonlin', 'sysexp',
+    'linear quad rateq absval disc param', 'trigeq irrat extroot', 'expeq logeq logs logprops', 'system nonlin', 'sysexp',
     'ineq quadineq rateineq expineq logineq trigineq irratineq', 'sysineq', 'arith geom',
-    'deriv chain integral extremum limit linfun parabola motion percent ratio tangent', 'angles rect quadri circle',
+    'deriv chain integral extremum limit linfun parabola motion percent ratio tangent antideriv', 'angles rect quadri circle',
     'pythag similar sinecos coord transform', 'stereo', 'volume surface rounds bodies', 'vectors space3d'].map(s => s.split(' '));
   const LIT = ['order muldiv signed gcdlcm', 'linear motion system', 'percent charts', 'stats median', 'logic comb prob',
     'linfun ratio', 'pattern', 'angles transform', 'rect circle', 'surface'].map(s => s.split(' '));
