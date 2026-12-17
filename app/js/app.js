@@ -234,11 +234,11 @@
         ${run.kind === 'exam' ? tactics() : ''}${gap ? `<p>${t('rootGap')} ${btn('topic', tx(topic(gap).name), gap)}</p>` : ''}${btn('nav', t('finish'), run.kind === 'exam' ? 'exam' : 'today', 'data-testid="done"')}`;
     }
     const it = run.items[run.i], x = topic(it.id), a = run.done, silent = ['placement', 'exam', 'prove'].includes(run.kind);
-    const head = `<p>${run.i + 1} / ${run.items.length} ${run.kind === 'exam' ? '<span id="clock"></span>' : ''}</p>${run.kind === 'exam' && run.i < run.items.length - 1 ? `<p>${btn('later', t('later'), '', 'data-testid="later"')}</p>` : ''}<progress max="${run.items.length}" value="${run.i}"></progress>`;
+    const head = `<p>${run.i + 1} / ${run.items.length} ${run.kind === 'exam' ? `<span id="clock">${clock()}</span>` : ''}</p>${run.kind === 'exam' && run.i < run.items.length - 1 ? `<p>${btn('later', t('later'), '', 'data-testid="later"')}</p>` : ''}<progress max="${run.items.length}" value="${run.i}"></progress>`;
     const tail = `<p>${run.kind === 'placement' && !S.ready ? '' : btn('leave', t('leave'))}</p>`;
     if (it.type === 'match') return `${head}<h2>${t('matchQ')}</h2><form data-form="match">${it.parts.map((p, i) => `<p><label>${fmt(tx(p.q))}<br><select name="m${i}" required><option value="">?</option>${it.options.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></label></p>`).join('')}<button data-testid="submit">${t('next')}</button></form>${btn('skip', t('dunno'), '', 'data-testid="skip"')}${tail}`;
     if (it.type === 'multi') return `${head}<h2>${t('multiQ')}</h2><p data-testid="question">${fmt(tx(it.q))}</p><form data-form="multi">${it.options.map(o => `<p><label><input type="checkbox" name="o" value="${esc(o)}"> ${fmt(o)}</label></p>`).join('')}<button data-testid="submit">${t('next')}</button></form>${btn('skip', t('dunno'), '', 'data-testid="skip"')}${tail}`;
-    const intro = !silent && run.lesson === it.id && !a ? (() => { const ex = G[it.id](seeded(1)); return `<details ${run.i === 0 ? 'open' : ''}><summary>${tx(x.name)}</summary><p>${fmt(tx(x.rule))}</p><p>${esc(tx(x.simple))}</p><p>${esc(lib(x.id))}</p><h3>${t('example')}</h3><p>${fmt(tx(ex.q))}</p>${figure(ex)}${ex.steps.map(v => `<p>${fmt(tx(v))}</p>`).join('')}<p>= ${fmt(ex.a)}</p></details>`; })() : '';
+    const intro = !silent && run.lesson === it.id && !a ? (() => { const ex = window.Tidy.tidy(G[it.id](seeded(1))); return `<details ${run.i === 0 ? 'open' : ''}><summary>${tx(x.name)}</summary><p>${fmt(tx(x.rule))}</p><p>${esc(tx(x.simple))}</p><p>${esc(lib(x.id))}</p><h3>${t('example')}</h3><p>${fmt(tx(ex.q))}</p>${figure(ex)}${ex.steps.map(v => `<p>${fmt(tx(v))}</p>`).join('')}<p>= ${fmt(ex.a)}</p></details>`; })() : '';
     const keys = it.type === 'num' && !a ? `<div data-block="keys" aria-label="${t('keysH')}">${[['−', 'minus'], ['/', 'frac'], [',', 'comma'], [';', 'semi']].map(([k, n]) => btn('key', k, k, `data-testid="key-${n}"`)).join('')}</div>` : '';
     const input = a && it.options ? `<p data-testid="yours">${t('yours')}: ${a.input === null ? '—' : optionLabel(a.input)}</p>` : it.options ? it.options.map((o, i) => btn('pick', optionLabel(o), i, `data-testid="option" ${a ? 'disabled' : ''}`)).join(' ')
       : `<form data-form="answer"><input name="v" maxlength="40" autocomplete="off" inputmode="text" required ${a ? `disabled value="${esc(a.input)}"` : ''} data-testid="answer">${a ? '' : `<button>${t('check')}</button>`}</form>${keys}`;
@@ -342,7 +342,7 @@
     },
     topic() {
       const x = topic(view.id), gap = C.rootGap(S, TOPICS, x.id), seed = view.seed || 1;
-      const examples = Gen.kinds(x.id).filter(k => k !== 'check').map((k, i) => { const r = seeded(seed * 10 + i + 1); return { ...(k === 'calc' ? G[x.id](r) : Gen.V[x.id][k](r)), kind: k }; });
+      const examples = Gen.kinds(x.id).filter(k => k !== 'check').map((k, i) => { const r = seeded(seed * 10 + i + 1); return { ...window.Tidy.tidy(k === 'calc' ? G[x.id](r) : Gen.V[x.id][k](r)), kind: k }; });
       const kinds = [...new Set(examples.flatMap(e => e.wrong.map(w => w[1])))].filter(k => I18N.has('e_' + k));
       return `<h1>${tx(x.name)}</h1><p><small>${[coreIds().has(x.id) ? t('core') : '', stateOf(x)].filter(Boolean).join(', ')}</small></p>
         ${x.need.length ? `<p>${t('needs')} ${x.need.map(topicBtn).join(' ')}</p>` : ''}
@@ -425,14 +425,15 @@
   function download(name, text, type) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+  const clock = () => { const s = Math.max(0, Math.round((run.end - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   function startExam(kind) {
     // one task per theme of the maths literacy specification
     const lit = [['logic', 'rev'], ['linear', 'word'], ['charts', 'word'], ['median', 'calc'], ['prob', 'word'], ['linfun', 'word'], ['pattern', 'word'], ['rect', 'word'], ['charts', 'graph'], ['surface', 'word']];
     const prof = TOPICS.filter(x => x.g >= 7 && x.g <= 11).map(x => x.id);
     const items = kind === 'lit' ? lit.map(([id, k]) => { const task = window.Tidy.tidy(k === 'calc' ? G[id](Math.random) : Gen.V[id][k](Math.random)); return { ...task, id, type: 'choice', options: options(task, 5, Math.random) }; }) : Exam.profile(Math.random, prof).map(it => window.Tidy.tidy(it));
     const end = Date.now() + (kind === 'lit' ? 20 : 80) * 60000;
-    startRun('exam', items, { exam: kind });
-    const tick = () => { const s = Math.max(0, Math.round((end - Date.now()) / 1000)), el = document.getElementById('clock'); if (el) el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (!s) finish(); };
+    startRun('exam', items, { exam: kind, end });
+    const tick = () => { const el = document.getElementById('clock'); if (el) el.textContent = clock(); if (run.end <= Date.now()) finish(); };
     tick(); timer = setInterval(tick, 1000);
   }
 
@@ -441,7 +442,7 @@
     lang: a => { S.ui = a; save(); render(); }, nav: a => go(a), daily: startDaily, placement: startPlacement, setup: () => { S.ready = false; render(); },
     quick: startQuick,
     later: () => { const [it] = run.items.splice(run.i, 1); it.sec = (it.sec || 0) + (Date.now() - run.at) / 1000; run.items.push(it); run.at = Date.now(); render(); },
-    pick: a => submit(run.items[run.i].options[+a]), skip: () => submit(null), advance, hint: () => { run.hint++; render(); },
+    pick: a => { if (Date.now() - run.at > 350) submit(run.items[run.i].options[+a]); }, skip: () => { if (Date.now() - run.at > 350) submit(null); }, advance, hint: () => { run.hint++; render(); },
     grade: a => go('lib', { g: +a }), examples: a => { view.seed = +a; render(); }, flip: () => { view.open = true; render(); },
     card: a => { const id = dueCards()[0], box = a === '1' ? Math.min((S.cards[id]?.box ?? -1) + 1, 4) : 0; S.cards[id] = { box, due: a === '1' ? C.addDays(today(), C.INTERVALS[box]) : C.addDays(today(), 1) }; save(); go('cards'); },
     fix: () => startRun('practice', cycle(S.mistakes.slice(0, 10), Math.min(10, S.mistakes.length), { fix: true })),
@@ -451,9 +452,9 @@
     replan: () => { savePlan(); render(); }, key: k => { const el = $app.querySelector('[name=v]'); if (el) { el.value += k; el.focus(); } },
     step: () => { run.step++; render(); }, tag: k => { run.tag = k; S.selfErr[k] = (S.selfErr[k] || 0) + 1; save(); render(); },
     // the same kind of task with new numbers, right after this one
-    twin: () => { const it = run.items[run.i], make2 = it.kind === 'calc' || !it.kind ? G[it.id] : it.kind === 'check' ? r => Gen.check(it.id, r) : Gen.V[it.id][it.kind]; const task = make2(Math.random); if (task.type === 'choice' && !task.options) task.options = options(task, 4, Math.random);
+    twin: () => { const it = run.items[run.i], make2 = it.kind === 'calc' || !it.kind ? G[it.id] : it.kind === 'check' ? r => Gen.check(it.id, r) : Gen.V[it.id][it.kind]; const task = window.Tidy.tidy(make2(Math.random)); if (task.type === 'choice' && !task.options) task.options = options(task, 4, Math.random);
       run.items.splice(run.i + 1, 0, { ...task, id: it.id, kind: it.kind || 'calc' }); advance(); },
-    prove: a => startRun('prove', Array.from({ length: 5 }, (_, i) => { const k = ['calc', 'word', 'rev', 'calc', 'graph'][i], have = Gen.kinds(a).includes(k) ? k : 'calc'; const task = have === 'calc' ? G[a](Math.random) : Gen.V[a][have](Math.random); if (task.type === 'choice') task.options = options(task, 4, Math.random); return { ...task, id: a, kind: have }; }), { topic: a }),
+    prove: a => startRun('prove', Array.from({ length: 5 }, (_, i) => { const k = ['calc', 'word', 'rev', 'calc', 'graph'][i], have = Gen.kinds(a).includes(k) ? k : 'calc'; const task = window.Tidy.tidy(have === 'calc' ? G[a](Math.random) : Gen.V[a][have](Math.random)); if (task.type === 'choice') task.options = options(task, 4, Math.random); return { ...task, id: a, kind: have }; }), { topic: a }),
     topic: a => go('topic', { id: a }), practise: a => startRun('practice', cycle([a], 8), { lesson: a }),
     exam: startExam, boss: a => { const ids = TOPICS.filter(x => x.g === +a && G[x.id]).map(x => x.id); startRun('boss', cycle(ids, 10), { grade: +a }); },
     unlink: a => { S.links.splice(+a, 1); save(); render(); },
@@ -485,7 +486,7 @@
     try { if (!file || file.size > 1e6) throw 0; const o = upgrade(JSON.parse(await file.text())); if (!valid(o)) throw 0; if (!confirm(t('importAsk'))) return; try { localStorage.setItem(KEY + '.bak', JSON.stringify(S)); } catch (x) {} S = o; save(); go('today'); } catch (x) { alert(t('importBad')); }
   });
   // the phone's Back button stays inside the app: it asks before leaving a task and otherwise goes to Today
-  try { history.replaceState({ m: 1 }, ''); history.pushState({ m: 2 }, ''); window.addEventListener('popstate', () => { history.pushState({ m: 2 }, ''); if (run && run.live) { if (confirm(t('leaveAsk'))) go('today'); } else if (view.name !== 'today') go('today'); }); } catch (e) {}
+  try { history.replaceState({ m: 1 }, ''); history.pushState({ m: 2 }, ''); window.addEventListener('popstate', () => { history.pushState({ m: 2 }, ''); if (run && run.live) { if (confirm(t('leaveAsk'))) go(run.kind === 'exam' ? 'exam' : 'today'); } else if (view.name !== 'today') go('today'); }); } catch (e) {}
   document.addEventListener('focusin', e => { if (e.target.id === 'calib-box') e.target.select(); });
   render();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.NO_SW) navigator.serviceWorker.register('sw.js').catch(() => {});

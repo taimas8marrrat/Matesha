@@ -7,7 +7,8 @@
   const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
 
   function value(s) {
-    let v = String(s).trim().replace(/[−–—]/g, '-').replace(/,/g, '.').replace(/%$/, '').replace(/^\+/, '');
+    // "x = 4", "x₁ = 4", "76°", "120 м²", "300 ₸" are read as the number itself
+    let v = String(s).trim().replace(/[−–—]/g, '-').replace(/^[a-zа-яё][\w₀-₉]*\s*=\s*/i, '').replace(/\s*[%°₸]$/, '').replace(/\s+[a-zа-яё]+\.?[²³]?$/i, '').replace(/,/g, '.').replace(/^\+/, '');
     const mixed = v.match(/^(-?)(\d+)\s+(\d+)\/(\d+)$/);            // 1 1/2
     if (mixed) return Number(mixed[4]) ? (mixed[1] ? -1 : 1) * (Number(mixed[2]) + Number(mixed[3]) / Number(mixed[4])) : NaN;
     if (/\d\s+\d/.test(v)) return NaN;                                // "2 3" is not 23
@@ -20,7 +21,10 @@
     if (task.type === 'choice') return input === task.a;
     if (task.type === 'num') return same(value(input), value(task.a));
     const parse = s => String(s).split(';').map(value).sort((x, y) => x - y);
-    const a = parse(task.a), b = parse(input);
+    const a = parse(task.a);
+    let b = parse(input);
+    // "4, 5" or "4 5" for two roots: a list without ";" is accepted when it has the right length
+    if (!String(input).includes(';') && a.length > 1) { const alt = String(input).trim().split(/\s*,\s*|\s+/).map(value).sort((x, y) => x - y); if (alt.length === a.length) b = alt; }
     return a.length === b.length && a.every((x, i) => same(x, b[i]));
   }
 
