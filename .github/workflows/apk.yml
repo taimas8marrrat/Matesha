@@ -33,18 +33,19 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME/platforms"
       - run: node ../tests/core.test.js
       - run: npm ci
       - run: node prepare-web.js
       - run: npx cap sync android
-      - name: Use the release key from secrets, if it is set
+      - name: Release key from secrets, if set
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
             echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: building a debug-signed APK. It will not install over a previous build; see android-app/README.md"
           fi
       - name: Build APK
         working-directory: android-app/android
@@ -55,11 +56,14 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          # empty secrets must not override the defaults in build.gradle
-          for v in KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do [ -z "${!v}" ] && unset $v; done
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Matesha.apk"
+          if [ -n "$KEYSTORE_FILE" ]; then
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Matesha.apk"
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/Matesha.apk"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Matesha-apk
