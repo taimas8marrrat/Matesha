@@ -23,19 +23,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    signingConfigs {
-        release {
-            // A real key can come from repo secrets (see android-app/README.md);
-            // otherwise the public key in the repo is used, so updates keep one signature.
-            storeFile file(System.getenv("KEYSTORE_FILE") ?: "../../matesha-public.keystore")
-            storePassword System.getenv("KEYSTORE_PASSWORD") ?: "matesha-public"
-            keyAlias System.getenv("KEY_ALIAS") ?: "matesha"
-            keyPassword System.getenv("KEY_PASSWORD") ?: "matesha-public"
+    // Release signing only from CI secrets (see android-app/README.md). No key is kept in the repo.
+    if (System.getenv("KEYSTORE_FILE")) {
+        signingConfigs {
+            release {
+                storeFile file(System.getenv("KEYSTORE_FILE"))
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
         }
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            if (System.getenv("KEYSTORE_FILE")) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

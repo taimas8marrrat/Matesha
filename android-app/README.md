@@ -8,11 +8,12 @@
 - `.github/workflows/apk.yml` собирает APK на каждый push в main (если менялись `app/` или `android-app/`) и выкладывает его в Releases.
 - Версия = номер сборки в Actions, так что новый APK ставится поверх старого, прогресс сохраняется.
 
-Подпись. Сейчас APK подписан ключом `matesha-public.keystore`, который лежит в репозитории (пароль `matesha-public`).
-Этого хватает, чтобы ставить APK самому. Для Google Play нужен свой закрытый ключ: создать keystore и добавить
-в Settings → Secrets and variables → Actions секреты `ANDROID_KEYSTORE_BASE64` (keystore в base64),
-`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. После смены ключа старую версию придётся удалить
-перед установкой новой (Android не ставит APK с другой подписью поверх).
+Подпись. Ключ в репозитории не хранится. CI берёт его из секретов
+(Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_BASE64` (keystore в base64),
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+Без секретов собирается debug-APK: он ставится, но каждая сборка подписана новым ключом,
+поэтому перед установкой новой версии старую надо удалить (прогресс при этом сотрётся).
+Ключ, который раньше лежал в репозитории (`matesha-public.keystore`), скомпрометирован: не используйте его.
 
 Собрать у себя: Node 24, JDK 21, Android SDK.
 ```
