@@ -3,21 +3,13 @@
 <head>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Matesha</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<style>/* placeholder layout so the buttons are usable; the designer replaces this file's rules */
-button{display:block;width:100%;min-height:48px;margin:8px 0;font-size:1rem}
-[data-block]{margin:24px 0}[data-block=answer] button{margin:10px 0}[data-block=answer][data-count="2"]{display:grid;grid-template-columns:1fr 1fr;gap:12px}[data-block=answer][data-count="2"] button{margin:0;min-height:56px}
-[data-block=result]{padding:14px;border-left:8px solid #777;background:rgba(127,127,127,.12);font-size:1.15rem;margin-bottom:24px}[data-block=result][data-ok=true]{border-left-color:#2a8f3c}[data-block=result][data-ok=false]{border-left-color:#c0392b}
-[data-block=next]{position:sticky;bottom:0;padding:12px 0;background:Canvas;margin:24px 0}[data-block=next] button{font-weight:700;min-height:56px}[data-block=review]{margin-top:28px;padding-top:12px;border-top:1px dashed currentColor}
-[data-block=exit],[data-block=secondary]{opacity:.85;margin-top:36px}[data-block=secondary] button{margin:12px 0}nav button{display:inline-block;width:auto;min-height:44px;padding:0 10px;margin:4px 0}nav{display:flex;flex-wrap:wrap;gap:4px}
-[data-block=keys]{display:flex;gap:6px;margin:8px 0}[data-block=keys] button{width:auto;min-width:48px;min-height:44px;margin:0;padding:0 12px;font-size:1.1rem}[data-block=tip],[data-block=mock]{border:1px solid currentColor;border-radius:8px;padding:12px;margin:16px 0}[data-block=start]{margin:12px 0}[data-block=mock] [data-due=true]{font-weight:700}
-input{width:100%;min-height:44px;font-size:1rem;box-sizing:border-box}body{overflow-wrap:anywhere}
-select,input,textarea{min-height:44px;font-size:16px}
-select{min-width:64px}
-</style>
+<link rel="stylesheet" href="css/style.css">
+<meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1218" media="(prefers-color-scheme: dark)">
 </head>
 <body>
 <nav id="nav" hidden></nav>
