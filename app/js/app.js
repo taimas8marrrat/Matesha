@@ -26,6 +26,8 @@
     if (Array.isArray(r.exams)) r.exams = r.exams.filter(e => isObj(e) && dateOk(e.date) && Number.isFinite(e.score) && Number.isFinite(e.max));
     if (Array.isArray(r.diag)) r.diag = r.diag.filter(d => isObj(d) && dateOk(d.date) && (d.level === null || Number.isFinite(d.level)));
     if (Array.isArray(r.links)) r.links = r.links.filter(u => typeof u === 'string' && /^https?:\/\//i.test(u) && u.length < 500);
+    /* numbers that reach the page unescaped must be numbers, also in an imported file */
+    r.target = Number.isFinite(+r.target) ? Math.min(50, Math.max(5, Math.round(+r.target))) : 35; r.fixed = Number.isFinite(+r.fixed) ? Math.max(0, Math.round(+r.fixed)) : 0;
     if (typeof r.name !== 'string') r.name = ''; if (typeof r.why !== 'string') r.why = '';
     return r;
   };
@@ -202,7 +204,7 @@
       run.score = run.items.reduce((s, it, i) => s + Exam.points(it, run.answers[i]), 0);
       run.max = run.items.reduce((s, it) => s + Exam.max(it), 0);
       run.ok = run.items.filter((it, i) => Exam.points(it, run.answers[i]) === Exam.max(it)).length;
-      const kindAt = i => (run.exam === 'lit' ? 'single' : i < 25 ? 'single' : i < 30 ? 'context' : i < 35 ? 'multi' : 'match'), byType = {};
+      const kindAt = i => (run.exam === 'lit' ? 'single' : run.items[i].block || (i < 25 ? 'single' : i < 30 ? 'context' : i < 35 ? 'multi' : 'match')), byType = {};
       run.items.forEach((it, i) => { const b = (byType[kindAt(i)] ||= [0, 0]); b[0] += Exam.points(it, run.answers[i]); b[1] += Exam.max(it); });
       const lost = (it, i) => (it.parts || [it]).filter((p, j) => (it.parts ? (run.answers[i] || [])[j] !== p.a : Exam.points(it, run.answers[i]) < Exam.max(it))).map(p => p.id);
       const missed = [...new Set(run.items.flatMap((it, i) => lost(it, i)))];
@@ -234,14 +236,14 @@
         ${run.kind === 'exam' ? tactics() : ''}${gap ? `<p>${t('rootGap')} ${btn('topic', tx(topic(gap).name), gap)}</p>` : ''}${btn('nav', t('finish'), run.kind === 'exam' ? 'exam' : 'today', 'data-testid="done"')}`;
     }
     const it = run.items[run.i], x = topic(it.id), a = run.done, silent = ['placement', 'exam', 'prove'].includes(run.kind);
-    const head = `<p>${run.i + 1} / ${run.items.length} ${run.kind === 'exam' ? `<span id="clock">${clock()}</span>` : ''}</p>${run.kind === 'exam' && run.i < run.items.length - 1 ? `<p>${btn('later', t('later'), '', 'data-testid="later"')}</p>` : ''}<progress max="${run.items.length}" value="${run.i}"></progress>`;
+    const head = `<p>${run.i + 1} / ${run.items.length} ${run.kind === 'exam' ? `<span id="clock">${clock()}</span>` : ''}</p>${run.kind === 'exam' && run.i < run.items.length - 1 ? `<p>${btn('later', t('later'), '', 'data-testid="later"')}</p>` : ''}<progress max="${run.items.length}" value="${run.i}"></progress>${run.items[run.i].level === 'high' ? `<p data-testid="level-high"><small>${t('lvlHigh')}</small></p>` : ''}`;
     const tail = `<p>${run.kind === 'placement' && !S.ready ? '' : btn('leave', t('leave'))}</p>`;
     if (it.type === 'match') return `${head}<h2>${t('matchQ')}</h2><form data-form="match">${it.parts.map((p, i) => `<p><label>${fmt(tx(p.q))}<br><select name="m${i}" required><option value="">?</option>${it.options.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></label></p>`).join('')}<button data-testid="submit">${t('next')}</button></form>${btn('skip', t('dunno'), '', 'data-testid="skip"')}${tail}`;
     if (it.type === 'multi') return `${head}<h2>${t('multiQ')}</h2><p data-testid="question">${fmt(tx(it.q))}</p><form data-form="multi">${it.options.map(o => `<p><label><input type="checkbox" name="o" value="${esc(o)}"> ${fmt(o)}</label></p>`).join('')}<button data-testid="submit">${t('next')}</button></form>${btn('skip', t('dunno'), '', 'data-testid="skip"')}${tail}`;
     const intro = !silent && run.lesson === it.id && !a ? (() => { const ex = window.Tidy.tidy(G[it.id](seeded(1))); return `<details ${run.i === 0 ? 'open' : ''}><summary>${tx(x.name)}</summary><p>${fmt(tx(x.rule))}</p><p>${esc(tx(x.simple))}</p><p>${esc(lib(x.id))}</p><h3>${t('example')}</h3><p>${fmt(tx(ex.q))}</p>${figure(ex)}${ex.steps.map(v => `<p>${fmt(tx(v))}</p>`).join('')}<p>= ${fmt(ex.a)}</p></details>`; })() : '';
     const keys = it.type === 'num' && !a ? `<div data-block="keys" aria-label="${t('keysH')}">${[['−', 'minus'], ['/', 'frac'], [',', 'comma'], [';', 'semi']].map(([k, n]) => btn('key', k, k, `data-testid="key-${n}"`)).join('')}</div>` : '';
     const input = a && it.options ? `<p data-testid="yours">${t('yours')}: ${a.input === null ? '—' : optionLabel(a.input)}</p>` : it.options ? it.options.map((o, i) => btn('pick', optionLabel(o), i, `data-testid="option" ${a ? 'disabled' : ''}`)).join(' ')
-      : `<form data-form="answer"><input name="v" maxlength="40" autocomplete="off" inputmode="text" required ${a ? `disabled value="${esc(a.input)}"` : ''} data-testid="answer">${a ? '' : `<button>${t('check')}</button>`}</form>${keys}`;
+      : `<form data-form="answer"><input name="v" maxlength="40" autocomplete="off" inputmode="text" required aria-label="${t('yours')}" ${a ? `disabled value="${esc(a.input)}"` : ''} data-testid="answer">${a ? '' : `<button>${t('check')}</button>`}</form>${keys}`;
     const hints = a ? '' : [run.hint >= 1 ? `<p>${fmt(tx(x.rule))}</p><p>${esc(lib(x.id))}</p>` : '', run.hint >= 2 && it.steps[0] ? `<p>${fmt(tx(it.steps[0]))}</p>` : ''].join('');
     return `${head}${intro}${silent ? '' : `<p><small>${tx(x.name)}${it.kind ? ` · ${t('k_' + it.kind)}` : ''}</small></p>`}<p data-testid="question">${fmt(tx(it.q))}</p>${figure(it)}
       <div data-block="answer" role="group" data-count="${it.options ? it.options.length : 0}">${input}</div>${hints}
