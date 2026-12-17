@@ -74,6 +74,20 @@ for (let i = 0; i < 1000; i++) {
   }
 }
 console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 50 points');
+{
+  // high-level block: 5 different tasks per paper, each with one right option among 4 and a sane text
+  for (let i = 0; i < 300; i++) {
+    const hi = Exam.profile(r, ids2).filter(x => x.block === 'high');
+    assert.strictEqual(hi.length, 5); assert.strictEqual(new Set(hi.map(x => x.id)).size, 5);
+  }
+  for (const id of Object.keys(Exam.HARD)) for (let i = 0; i < 2000; i++) {
+    const x = Exam.high(r, id), text = JSON.stringify(x);
+    assert(!/NaN|undefined|Infinity|− −|\+ -|\+ 0\b|− 0\b/.test(text), text);
+    assert(x.options.length === 4 && new Set(x.options).size === 4 && x.options.filter(o => C.check({ ...x, type: 'num' }, o)).length === 1, text);
+    assert(Number.isFinite(+x.a), text);
+  }
+  console.log('OK high level:', Object.keys(Exam.HARD).join(' '));
+}
 
 {
   const S = { topic: {}, goal: ['ent'], grade: 9, minutes: 60, perWeek: 7, deadline: '2027-03-01', log: {}, review: { n: 4, ok: 3 } };
@@ -159,6 +173,7 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
     assert.strictEqual(String(count), task.a, task.q[0]);
   }
   const known = new Set(TOPICS.map(t => t.id));
+  for (const id of Object.keys(Exam.HARD)) assert(known.has(id), 'high-level id: ' + id);
   for (const ids of [...V.PROFILE, ...V.LIT]) for (const id of ids) assert(known.has(id), 'spec map: ' + id);
   assert.strictEqual(V.score([...known]).profile, 50); assert.strictEqual(V.score([...known]).literacy, 10);
   const S = { topic: {}, goal: ['ent'], grade: 11, minutes: 60, perWeek: 6, deadline: '2027-06-01' };

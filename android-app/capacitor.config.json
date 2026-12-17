@@ -1,0 +1,6 @@
+{
+  "appId": "kz.matesha.app",
+  "appName": "Matesha",
+  "webDir": "www",
+  "android": { "backgroundColor": "#f6f7fb" }
+}
