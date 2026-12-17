@@ -1,0 +1,222 @@
+// run: node tests/core.test.js
+const assert = require('assert');
+const C = require('../app/js/core.js'), Gen = require('../app/js/gen.js'), { TOPICS } = require('../app/js/map.js');
+const collisions = {};
+let seed = 1; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const ids = new Set(TOPICS.map(t => t.id));
+for (const t of TOPICS) { t.need.forEach(n => assert(ids.has(n), `${t.id} needs ${n}`)); if (Gen.G[t.id]) assert(t.rule && t.simple, t.id + ' text'); }
+for (const [id, g] of Object.entries(Gen.G)) {
+  assert(ids.has(id), id);
+  for (let i = 0; i < 2000; i++) {
+    const task = g(r);
+    const text = JSON.stringify(task);
+    assert(!/NaN|undefined|Infinity/.test(text), `${id}: ${text}`);
+    assert(C.check(task, task.a), `${id} own answer: ${text}`);
+    for (const [v] of task.wrong) if (task.type !== 'choice' && C.check(task, v)) collisions[id] = (collisions[id] || 0) + 1;
+    for (const n of task.type === 'choice' ? [4] : [4, 5]) {
+      const o = Gen.options(task, n, r);
+      assert.strictEqual(o.length, n, `${id} options ${text} ${o}`);
+      assert.strictEqual(o.filter(x => C.check(task.type === 'set' ? task : { ...task }, x)).length, 1, `${id} one right: ${text} ${o}`);
+    }
+  }
+}
+// independent check of roots
+for (let i = 0; i < 500; i++) {
+  const task = Gen.G.quad(r), eq = task.q[2].split(': ')[1].replace(/−/g, '-').replace(/\s/g, '').replace('=0', '');
+  for (const x of task.a.split(';').map(Number)) {
+    const m = eq.match(/^x²(?:([+-])(\d*)x)?([+-]\d+)$/); assert(m, eq);
+    const b = m[1] ? Number(m[1] + (m[2] || 1)) : 0;
+    assert.strictEqual(x * x + b * x + Number(m[3]), 0, eq + ' x=' + x);
+  }
+}
+for (const [a, i] of [['1.5', '1 1/2'], ['0.5', '.5'], ['7', '7.'], ['7', '+7'], ['-3', '–3'], ['5', '5%']]) assert(C.check({ type: 'num', a }, i), i);
+assert(!C.check({ type: 'num', a: '23' }, '2 3'));
+assert(C.check({ type: 'num', a: '1/2' }, '0,5') && !C.check({ type: 'num', a: '1/2' }, '') && !C.check({ type: 'num', a: '0' }, 'abc'));
+const S = { topic: {}, goal: ['uni'], grade: 9, minutes: 60, perWeek: 7, deadline: '2027-06-01' };
+for (let i = 0; i < 8; i++) C.answer(S, 'order', true, false, '2026-12-13');
+assert(!S.topic.order.mastered, 'one day is not mastery');
+for (let i = 0; i < 2; i++) C.answer(S, 'order', true, false, '2026-12-14');
+assert(S.topic.order.mastered && S.topic.order.due === '2026-12-15');
+C.answer(S, 'order', false, false, '2026-12-15'); C.answer(S, 'order', false, false, '2026-12-16'); assert(!S.topic.order.mastered);
+const route = C.path(S, TOPICS, id => !!Gen.G[id]), pos = id => route.findIndex(t => t.id === id);
+for (const t of route) for (const n of t.need) if (pos(n) >= 0) assert(pos(n) < pos(t.id), `${n} before ${t.id}`);
+assert.strictEqual(C.rootGap({ topic: {} }, TOPICS, 'quad'), 'order');
+const G = [4, 5, 6, 7];
+assert.strictEqual(C.placementNext({ 6: { ok: 6, n: 6 } }, 6, G), 7);
+assert.strictEqual(C.placementNext({ 6: { ok: 1, n: 6 } }, 6, G), 5);
+assert.strictEqual(C.placementNext({ 6: { ok: 1, n: 6 }, 5: { ok: 5, n: 6 } }, 6, G), null);
+assert.strictEqual(C.placementLevel({ 6: { ok: 1, n: 6 }, 5: { ok: 5, n: 6 } }), 5);
+assert.strictEqual(C.streak({ '2026-12-13': true, '2026-12-11': true }, '2026-12-13'), 2);
+console.log('mistake value equals answer (no error message then):', collisions);
+console.log('OK:', Object.keys(Gen.G).length, 'generators,', TOPICS.length, 'topics');
+
+require('../app/js/gen2.js');
+const Exam = require('../app/js/exam.js'), Content = require('../app/js/content.js');
+for (const t of TOPICS) { assert(Gen.G[t.id], 'no generator ' + t.id); assert(Content[t.id] && Content[t.id].length === 6, 'no content ' + t.id); }
+for (const [id, g] of Object.entries(Gen.G)) for (let i = 0; i < 2000; i++) {
+  const task = g(r), text = JSON.stringify(task);
+  assert(!/NaN|undefined|Infinity|− −|\+ -/.test(text), `${id}: ${text}`);
+  assert(C.check(task, task.a), `${id}: ${text}`);
+  const n = task.type === 'choice' ? 4 : 5, o = Gen.options(task, n, r);
+  assert(o.length === n && o.filter(x => C.check(task, x)).length === 1, `${id}: ${text} ${o}`);
+}
+const ids2 = Object.keys(Gen.G).filter(id => TOPICS.some(t => t.id === id)).filter(id => { const g = TOPICS.find(t => t.id === id).g; return g >= 7 && g <= 11; });
+for (let i = 0; i < 1000; i++) {
+  const paper = Exam.profile(r, ids2);
+  assert.strictEqual(paper.length, 40);
+  assert.strictEqual(paper.reduce((s, x) => s + Exam.max(x), 0), 50);
+  for (const x of paper) {
+    assert(x.options.length >= 4 && new Set(x.options).size === x.options.length, JSON.stringify(x));
+    const right = x.type === 'match' ? x.parts.map(p => p.a) : x.a;
+    assert.strictEqual(Exam.points(x, right), Exam.max(x), JSON.stringify(x));
+    assert.strictEqual(Exam.points(x, null), 0);
+    if (x.type === 'multi') assert(x.options.length === 5 && x.a.length >= 1 && x.a.every(v => x.options.includes(v)), JSON.stringify(x));
+  }
+}
+console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 50 points');
+
+{
+  const S = { topic: {}, goal: ['ent'], grade: 9, minutes: 60, perWeek: 7, deadline: '2027-03-01', log: {}, review: { n: 4, ok: 3 } };
+  const route = C.path(S, TOPICS, id => !!Gen.G[id]), p = C.plan(S, route, '2026-12-14');
+  assert.strictEqual(p.weeks.flatMap(w => w.ids).length + p.left.length, route.length);
+  const short = C.plan({ ...S, deadline: '2026-12-21' }, route, '2026-12-14');
+  assert(short.left.length > 0 && short.weeks.flatMap(w => w.ids).length <= 3);
+  S.plan = { start: '2026-12-14', until: '2027-03-01', ids: route.map(t => t.id) };
+  assert.strictEqual(C.progress(S, '2026-12-14').gap, 0); assert(C.progress(S, '2027-02-01').gap < 0);
+  C.log(S, '2026-12-14', true, 30, false); C.log(S, '2026-12-14', false, 9999, true);
+  const st = C.stats(S, '2026-12-14');
+  assert(st.tasks === 2 && st.accuracy === 50 && st.minutes === 4 && st.retention === 75);
+  console.log('OK plan and analytics');
+}
+
+{
+  require('../app/js/variants.js');
+  const Fig = require('../app/js/figures.js');
+  let total = 0, problems = [];
+  for (const t of TOPICS) {
+    assert(Gen.G[t.id] && Content[t.id], 'missing ' + t.id);
+    const have = Gen.kinds(t.id);
+    if (have.length < 3) problems.push(t.id + ' only ' + have);
+    total += have.length;
+    for (const kind of have) for (let i = 0; i < 1500; i++) {
+      const task = kind === 'calc' ? Gen.G[t.id](r) : kind === 'check' ? Gen.check(t.id, r) : Gen.V[t.id][kind](r);
+      const text = JSON.stringify(task), at = `${t.id}/${kind}: ${text}`;
+      assert(!/NaN|undefined|Infinity|− −|\+ -|\d\.\d{6,}/.test(text), at);
+      assert(C.check(task, task.a), 'own answer ' + at);
+      if (task.fig) { const s = Fig.draw(task.fig); assert(s.startsWith('<svg') && !/NaN|undefined/.test(s), 'figure ' + at); }
+      if (kind !== 'check') { const n = task.type === 'choice' ? 4 : 5, o = Gen.options(task, n, r); assert(o.length === n && o.filter(x => C.check(task, x)).length === 1, 'options ' + at + ' ' + o); }
+      if (Array.isArray(task.q)) assert(task.q.length === 3 && task.q.every(Boolean), 'languages ' + at);
+    }
+  }
+  assert.deepStrictEqual(problems, []);
+  console.log('OK variants:', TOPICS.length, 'topics,', total, 'task types');
+}
+
+{
+  const S = { topic: {} };
+  for (let i = 0; i < 8; i++) C.answer(S, 'order', true, false, '2026-12-14', 'calc');
+  assert(!S.topic.order.mastered, 'one task type is not enough');
+  C.answer(S, 'order', true, false, '2026-12-14', 'check');
+  assert(!S.topic.order.mastered);
+  C.answer(S, 'order', true, false, '2026-12-14', 'word');
+  assert(!S.topic.order.mastered, 'needs a second day');
+  C.answer(S, 'order', true, false, '2026-12-15', 'word');
+  assert(S.topic.order.mastered);
+  const window = {}; global.window = window; require('../app/js/i18n.js');
+  for (const t of TOPICS) for (const k of Gen.kinds(t.id)) for (let i = 0; i < 40; i++) {
+    const x = k === 'calc' ? Gen.G[t.id](r) : k === 'check' ? Gen.check(t.id, r) : Gen.V[t.id][k](r);
+    for (const [, key] of x.wrong) assert(window.I18N.has('e_' + key), 'no message ' + key);
+  }
+  console.log('OK mastery and mistake messages');
+}
+
+{
+  const route = C.path({ topic: {}, goal: ['ent'], grade: 9 }, TOPICS, id => !!Gen.G[id]), pos = id => route.findIndex(t => t.id === id);
+  for (const t of route) for (const n of t.need) if (pos(n) >= 0) assert(pos(n) < pos(t.id), `${n} before ${t.id}`);
+  assert(pos('percent') < pos('det') || pos('det') < 0);
+  console.log('OK route');
+}
+
+{
+  require('../app/js/topics3.js'); require('../app/js/topics4.js');
+  const V = require('../app/js/value.js');
+  for (const id of ['algfrac', 'rateineq', 'logineq', 'sysexp', 'quadri', 'sinecos', 'rounds', 'space3d']) {
+    assert(Gen.kinds(id).length >= 4, id + ' ' + Gen.kinds(id));
+    assert(Content[id].length === 6, id);
+    for (const kind of Gen.kinds(id)) for (let i = 0; i < 1500; i++) {
+      const task = kind === 'calc' ? Gen.G[id](r) : kind === 'check' ? Gen.check(id, r) : Gen.V[id][kind](r), text = JSON.stringify(task);
+      assert(!/NaN|undefined|Infinity|− −|\+ -/.test(text), text);
+      assert(C.check(task, task.a), text);
+      const o = Gen.options(task, 4, r);
+      assert(task.type !== 'num' || (o.length === 4 && o.filter(x => C.check(task, x)).length === 1), text + o);
+    }
+  }
+  // interval answers checked by brute force
+  for (let i = 0; i < 500; i++) {
+    const task = Gen.G.rateineq(r), m = task.q[0].replace(/−/g, '-').match(/\(x ([+-]) (\d+)\) \/ \(x ([+-]) (\d+)\)/);
+    const p = Number(m[1] + m[2]), q = Number(m[3] + m[4]);
+    let count = 0; for (let x = -100; x <= 100; x++) if (x + q !== 0 && (x + p) / (x + q) <= 0) count++;
+    assert.strictEqual(String(count), task.a, task.q[0]);
+  }
+  const known = new Set(TOPICS.map(t => t.id));
+  for (const ids of [...V.PROFILE, ...V.LIT]) for (const id of ids) assert(known.has(id), 'spec map: ' + id);
+  assert.strictEqual(V.score([...known]).profile, 50); assert.strictEqual(V.score([...known]).literacy, 10);
+  const S = { topic: {}, goal: ['ent'], grade: 11, minutes: 60, perWeek: 6, deadline: '2027-06-01' };
+  const route = C.path(S, TOPICS, id => !!Gen.G[id]), pos = id => route.findIndex(t => t.id === id);
+  for (const t of route) for (const need of t.need) if (pos(need) >= 0) assert(pos(need) < pos(t.id), `${need} before ${t.id}`);
+  // the point of the ordering: the first fifth of the route holds clearly more than a fifth of the points
+  const fifth = V.score(route.slice(0, Math.round(route.length / 5)).map(t => t.id)), hoursAll = route.reduce((s, t) => s + V.hours(t), 0);
+  let h = 0; const early = route.filter(t => (h += V.hours(t)) <= hoursAll / 5).map(t => t.id), e = V.score(early);
+  console.log('topics', route.length, 'hours', hoursAll, '| 20% of time gives profile', e.profile, '/50, literacy', e.literacy, '/10 |', 'core', C.coreSet(S, TOPICS, id => !!Gen.G[id]).size);
+  // compare with the school order (grade by grade) for the same fifth of the time
+  let g = 0; const school = V.score(route.slice().sort((a, b) => a.g - b.g).filter(t => (g += V.hours(t)) <= hoursAll / 5).map(t => t.id));
+  console.log('school order, same time:', school.profile, '/50', school.literacy, '/10');
+  assert(e.profile + e.literacy > school.profile + school.literacy, 'ordering is no better than the school order');
+  for (const target of [20, 30, 40]) console.log(' target', target, JSON.stringify(V.toTarget(route, [], target)));
+  console.log('OK value engine');
+}
+
+{
+  const V = require('../app/js/value.js');
+  const S = { topic: {}, goal: ['ent'], grade: 11, minutes: 30, perWeek: 5, deadline: '2027-06-12', target: 25 };
+  const full = C.path(S, TOPICS, id => !!Gen.G[id]), f = C.focus(S, full, '2026-12-14'), ids = f.route.map(t => t.id);
+  assert(f.hidden.length > 0 && f.route.length + f.hidden.length === full.length);
+  assert(V.score(ids).profile >= 31 && V.score(ids).literacy === 10, JSON.stringify(V.score(ids)));
+  for (const t of f.route) for (const n of t.need) if (full.some(x => x.id === n)) assert(ids.indexOf(n) >= 0 && ids.indexOf(n) < ids.indexOf(t.id), t.id);
+  assert.strictEqual(C.focus({ ...S, minutes: 240, perWeek: 7 }, full, '2026-12-14').hidden.length, 0);
+  assert.strictEqual(C.focus({ ...S, target: 45 }, full, '2026-12-14').hidden.length, 0);
+  assert.strictEqual(C.focus({ ...S, goal: ['gaps'] }, full, '2026-12-14').hidden.length, 0);
+  console.log('OK focus: keeps', f.route.length, 'of', full.length, 'hours', f.route.reduce((h, t) => h + V.hours(t), 0));
+}
+
+{ const W = require('../app/js/why.js'); require('../app/js/why2.js'); for (const t of TOPICS) assert(W[t.id], 'why missing ' + t.id); for (const [id, w] of Object.entries(W)) { assert(TOPICS.some(t => t.id === id), id); assert(w.length === 6 && w.every(Boolean), id); } console.log('OK why:', Object.keys(W).length); }
+
+{ require('../app/js/stories.js');
+  for (const id of ['geom','sysineq','trig','powers','rounds','quad','order','system','rect','volume','muldiv']) {
+    assert(Gen.V[id].stories >= 2, id);
+    const seen = new Set();
+    for (let i = 0; i < 3000; i++) { const task = Gen.V[id].word(r), text = JSON.stringify(task); seen.add(task.q[0].replace(/\d+/g, '#'));
+      assert(!/NaN|undefined|Infinity|− −|\+ -/.test(text), text); assert(C.check(task, task.a), text);
+      const o = Gen.options(task, 4, r); assert(o.length === 4 && o.filter(x => C.check(task, x)).length === 1, text + o); }
+    assert(seen.size >= Gen.V[id].stories, id + ' stories seen ' + seen.size);
+  } console.log('OK stories'); }
+
+{ const V = require('../app/js/value.js'), S0 = { topic: {}, goal: ['ent'], grade: 11 }, rt = C.path(S0, TOPICS, id => !!Gen.G[id]);
+  const a = V.reach(rt, [], 20), b = V.reach(rt, [], 60), z = V.reach(rt, [], 0);
+  assert(z.topics === 0 && b.topics > a.topics && b.profile >= a.profile && a.profile > 0);
+  const M = { topic: {}, goal: ['ent'] }; C.answer; for (let i = 0; i < 8; i++) C.answer(M, 'order', true, false, i < 4 ? '2026-12-12' : '2026-12-13'); assert.strictEqual(M.topic.order.at, '2026-12-13'); console.log('OK reach and mastery date'); }
+
+{ const R = require('../app/js/ready.js'), V = require('../app/js/value.js'), day = '2026-12-15';
+  const mk = () => ({ topic: {}, exams: [], goal: ['ent'] });
+  const empty = R.profile(mk(), day); assert(empty.mid > 7 && empty.mid < 11 && empty.high - empty.low >= 6, JSON.stringify(empty));   // guessing floor, wide range
+  const S = mk(); for (const id of Object.keys(V.profile)) { S.topic[id] = { hist: [1, 1, 1, 1, 1, 1, 1, 1], mastered: true, due: '2027-01-01', n: 8, sec: 8 * 60 }; }
+  const full = R.profile(S, day); assert(full.mid > 33 && full.mid <= 50 && full.low < full.high, JSON.stringify(full));
+  // one bad mock must not drag a strong topic record down to 60/100
+  S.exams = [{ kind: 'prof', score: 30, max: 50, date: day, byType: { single: [18, 25], context: [3, 5], multi: [4, 10], match: [5, 10] }, missed: ['quad'], knownMissed: ['quad', 'powers', 'trig'], blank: 5, slow: 6 }];
+  const mixed = R.profile(S, day); assert(mixed.mid > 30 && mixed.mid < full.mid && mixed.gap < 0, JSON.stringify(mixed)); assert(mixed.mid > 33, 'one mock dominates: ' + mixed.mid);
+  const why = R.causes(S); assert(['c_blank', 'c_slow', 'c_format', 'c_careless'].every(c => why.includes(c)), why.join());
+  assert(R.speed(S).share === 100); S.topic.quad.sec = 8 * 200; assert(R.speed(S).slow[0].id === 'quad');
+  const more = mk(); more.topic.order = { hist: [1, 1, 1, 1, 1, 1, 1, 1], mastered: true, due: '2027-01-01' }; assert(R.profile(more, day).mid > empty.mid);
+  const late = mk(); late.topic.order = { hist: [1, 1, 1, 1, 1, 1, 1, 1], mastered: true, due: '2026-10-01' }; assert(R.profile(late, day).mid < R.profile(more, day).mid);
+  assert(R.gains(mk(), TOPICS, day).length === 3);
+  console.log('OK readiness: empty', empty.low + '-' + empty.high, 'full', full.low + '-' + full.high, 'mixed', mixed.low + '-' + mixed.high); }
