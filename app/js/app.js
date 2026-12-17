@@ -62,12 +62,39 @@
   const optionLabel = o => (o === 'yes' || o === 'no' ? t(o + 'S') : fmt(o));
   const figure = it => (it.fig ? `<figure data-testid="figure">${Fig.draw(it.fig)}</figure>` : '');
 
+  /* design: line icons for the bottom bar, drawn in currentColor */
+  const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const ICONS = {
+    today: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    lib: svg('<path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM20 19v3H6"/>'),
+    planTab: svg('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>'),
+    exam: svg('<path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 17h8"/>'),
+    progress: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+    help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>')
+  };
+  /* the character: a tree that grows through 5 stages with the rank, one branch per strand of knowledge the learner has mastered something in */
+  function sprout() {
+    const stage = Math.min(4, Math.floor((C.rank(S.xp) - 1) / 3)), strands = Object.keys(STRANDS).filter(sid => TOPICS.some(x => x.s === sid && S.topic[x.id]?.mastered)).length;
+    const h = [26, 34, 42, 50, 56][stage], top = 92 - h, parts = [`<path class="ground" d="M20 92h80"/>`, `<path class="trunk" d="M60 92V${top}" stroke-width="${3 + stage * 1.5}"/>`];
+    if (stage === 0) parts.push(`<ellipse class="leaf" cx="50" cy="${top - 2}" rx="11" ry="6" transform="rotate(-25 50 ${top - 2})"/>`, `<ellipse class="leaf" cx="70" cy="${top - 2}" rx="11" ry="6" transform="rotate(25 70 ${top - 2})"/>`);
+    else {
+      const n = Math.max(stage, strands), r = 8 + stage * 5;
+      for (let i = 0; i < n; i++) { const side = i % 2 ? 1 : -1, y = top + 6 + Math.floor(i / 2) * (h / (n / 2 + 1)), x = 60 + side * (10 + stage * 4); parts.push(`<path class="trunk" d="M60 ${y + 6}Q${60 + side * 4} ${y} ${x} ${y - 4}"/>`, `<circle class="${i < strands ? 'leaf' : 'leaf dim'}" cx="${x}" cy="${y - 6}" r="${5 + stage}"/>`); }
+      parts.push(`<circle class="leaf" cx="60" cy="${top}" r="${r}"/>`);
+      if (stage === 4) [[50, top - 2], [68, top + 4], [58, top + 10]].forEach(([x, y]) => parts.push(`<circle class="fruit" cx="${x}" cy="${y}" r="3.5"/>`));
+    }
+    return `<svg class="sprout" data-stage="${stage}" viewBox="0 0 120 100" role="img" aria-label="${rankName()}">${parts.join('')}</svg>`;
+  }
+  /* state of a topic on the library path: locked, recommended, in progress, mastered, time to review */
+  const mapState = (x, rec) => { const r = S.topic[x.id]; return r?.mastered ? (r.due <= today() ? 'due' : 'mastered') : r?.assumed ? 'mastered' : r?.hist.length ? 'progress' : rec.has(x.id) ? 'rec' : x.need.some(n => !C.known(S, n)) ? 'locked' : 'open'; };
+
   function go(name, extra = {}) { clearInterval(timer); if (run) run.live = false; view = { name, ...extra }; render(); window.scrollTo(0, 0); }
   function render() {
     document.documentElement.lang = S.ui || 'ru';
+    document.body.dataset.view = !S.ui ? 'lang' : !S.ready && view.name !== 'quiz' ? 'setup' : view.name;
     $nav.hidden = !S.ready || view.name === 'quiz';
     $app.innerHTML = !S.ui ? langView() : view.name === 'quiz' ? (run && run.live ? quizView() : '') : !S.ready ? setupView() : Views[view.name]();
-    $nav.innerHTML = ['today', 'lib', 'planTab', 'exam', 'progress', 'help'].map(n => btn('nav', n === 'help' ? '?' : t(n), n, `data-testid="nav-${n}" aria-label="${t(n)}" ${view.name === n ? 'aria-current="page"' : ''}`)).join('');
+    $nav.innerHTML = ['today', 'lib', 'planTab', 'exam', 'progress', 'help'].map(n => btn('nav', `${ICONS[n]}<span>${n === 'help' ? '?' : t(n)}</span>`, n, `data-testid="nav-${n}" aria-label="${t(n)}" ${view.name === n ? 'aria-current="page"' : ''}`)).join('');
   }
   const langView = () => `<h1>Matesha</h1><p>Выбери язык / Тілді таңда / Choose a language</p>${btn('lang', 'Русский', 'ru')}${btn('lang', 'Қазақша', 'kk')}${btn('lang', 'English', 'en')}`;
   const field = (label, html) => `<p><label>${label}<br>${html}</label></p>`;
@@ -286,18 +313,19 @@
       const msg = doneToday ? 'm_done' : !lastDay() ? 'm_new' : away() >= 3 ? 'm_back' : due().length ? 'm_due' : 'm_go';
       const pace = pr && (pr.gap < 0 ? `${t('behind')} ${-pr.gap}` : pr.gap > 0 ? `${t('ahead')} ${pr.gap}` : t('onTrack'));
       const lastTest = S.diag.at(-1), weeklyDue = masteredCount() >= 2 && (!S.lastCheck || C.daysBetween(S.lastCheck, today()) >= 7);
-      return `<h1>${esc(S.name)}: ${rankName()}</h1><p>${t(msg)}</p>${S.why ? `<blockquote>${esc(S.why)}</blockquote>` : ''}
-        ${S.helped ? '' : `<div data-block="tip" data-testid="first-tip"><p>${t('firstTip')}</p><p>${btn('nav', t('help'), 'help', 'data-testid="tip-help"')}</p></div>`}
-        <p><small>${t('todayWhat')}</small></p>
+      return `<section class="hero">${sprout()}<div><h1>${esc(S.name)}: ${rankName()}</h1><p>${t(msg)}</p></div></section>${S.why ? `<blockquote>${esc(S.why)}</blockquote>` : ''}
         <div data-block="start">${btn('daily', t(away() >= 3 ? 'comeback' : 'start'), '', 'data-testid="start"')} ${btn('quick', t('quick'), '', 'data-testid="quick"')}</div>
+        <p><small>${t('todayWhat')}</small></p>
+        ${S.helped ? '' : `<div data-block="tip" data-testid="first-tip"><p>${t('firstTip')}</p><p>${btn('nav', t('help'), 'help', 'data-testid="tip-help"')}</p></div>`}
+        <section class="card status">
+        ${pr ? `<p class="pace" data-pace="${pr.gap < 0 ? 'behind' : pr.gap > 0 ? 'ahead' : 'ok'}">${pace}<br><small>${t('planDone')}: ${pr.done}/${pr.total}</small><br><progress max="100" value="${pr.pct}"></progress></p>` : ''}
+        <p class="goal-day">${t('todayDone')}: ${d.n} / ${Math.round(d.sec / 60)} (${S.minutes})<br><progress max="${S.minutes}" value="${Math.min(S.minutes, Math.round(d.sec / 60))}"></progress></p>
+        ${path[0] ? `<p class="next-topic">${topicBtn(path[0].id)}${gain(path[0])}</p>` : ''}
+        <p class="chips"><span>🔥 ${t('streak')}: ${C.streak(S.days, today())}</span> <span>★ ${t('xp')}: ${S.xp}</span></p></section>
         ${S.goal.includes('ent') ? mockCard() : ''}
-        ${path[0] ? `<p>${topicBtn(path[0].id)}${gain(path[0])}</p>` : ''}
-        ${pr ? `<p>${pace}<br>${t('planDone')}: ${pr.done}/${pr.total}<br><progress max="100" value="${pr.pct}"></progress></p>` : ''}
-        <p>${t('todayDone')}: ${d.n} / ${Math.round(d.sec / 60)} (${S.minutes})</p>
-        <p>${t('streak')}: ${C.streak(S.days, today())} · ${t('xp')}: ${S.xp}</p>
         ${weeklyDue ? `<p>${btn('weekly', t('weekly'))}</p>` : ''}
         ${lastTest && C.daysBetween(lastTest.date, today()) >= 30 ? `<p>${btn('placement', t('retest'))}</p>` : ''}
-        <p>${btn('nav', `${t('cards')} (${dueCards().length})`, 'cards', 'data-testid="cards"')} ${btn('nav', `${t('errors')} (${S.mistakes.length})`, 'errors')}</p>`;
+        <p class="pair">${btn('nav', `${t('cards')} (${dueCards().length})`, 'cards', 'data-testid="cards"')} ${btn('nav', `${t('errors')} (${S.mistakes.length})`, 'errors')}</p>`;
     },
     report() {
       const d = S.diag.at(-1);
@@ -307,9 +335,9 @@
         ${btn('nav', t('toPlan'), 'planTab', 'data-testid="to-plan"')}`;
     },
     lib() {
-      const grades = [...new Set(TOPICS.map(x => x.g))].sort((a, b) => a - b), g = view.g || Math.min(12, Math.max(4, S.grade));
-      return `<h1>${t('lib')}</h1><p>${grades.map(n => btn('grade', n === 12 ? t('g_uni') : String(n), n, `data-testid="grade-${n}" ${n === g ? 'aria-current="true"' : ''}`)).join(' ')}</p>
-        ${Object.entries(STRANDS).map(([sid, name]) => { const list = TOPICS.filter(x => x.g === g && x.s === sid); return list.length ? `<h2>${tx(name)}</h2><ul>${list.map(x => `<li>${btn('topic', tx(x.name), x.id, `data-testid="topic-${x.id}"`)} <small>${[coreIds().has(x.id) ? t('core') : '', stateOf(x)].filter(Boolean).join(', ')}</small></li>`).join('')}</ul>` : ''; }).join('')}
+      const grades = [...new Set(TOPICS.map(x => x.g))].sort((a, b) => a - b), g = view.g || Math.min(12, Math.max(4, S.grade)), rec = new Set(route().slice(0, 3).map(x => x.id));
+      return `<h1>${t('lib')}</h1><p class="grades">${grades.map(n => btn('grade', n === 12 ? t('g_uni') : String(n), n, `data-testid="grade-${n}" ${n === g ? 'aria-current="true"' : ''}`)).join(' ')}</p>
+        ${Object.entries(STRANDS).map(([sid, name]) => { const list = TOPICS.filter(x => x.g === g && x.s === sid); return list.length ? `<h2>${tx(name)}</h2><ul class="path">${list.map(x => `<li data-state="${mapState(x, rec)}" ${coreIds().has(x.id) ? 'data-core="true"' : ''}>${btn('topic', tx(x.name), x.id, `data-testid="topic-${x.id}"`)} <small>${[coreIds().has(x.id) ? t('core') : '', stateOf(x)].filter(Boolean).join(', ')}</small></li>`).join('')}</ul>` : ''; }).join('')}
         <h2>${t('principles')}</h2><ol>${[1, 2, 3, 4, 5].map(i => `<li>${t('p' + i)}</li>`).join('')}</ol>`;
     },
     topic() {
@@ -379,13 +407,13 @@
     },
     progress() {
       const s = C.stats(S, today()), r = C.rank(S.xp), w = weak().slice(0, 5), max = Math.max(1, ...s.days.map(d => d.n)), pc = v => (v === null ? '—' : v + '%');
-      return `<h1>${t('progress')}</h1><h2>${esc(S.name)}: ${rankName()}, ${t('rank')} ${r}</h2><progress max="${50 * r * r - 50 * (r - 1) ** 2}" value="${S.xp - 50 * (r - 1) ** 2}"></progress>
+      return `<h1>${t('progress')}</h1><section class="hero">${sprout()}<div><h2>${esc(S.name)}: ${rankName()}, ${t('rank')} ${r}</h2><progress max="${50 * r * r - 50 * (r - 1) ** 2}" value="${S.xp - 50 * (r - 1) ** 2}"></progress></div></section>
         ${table(['', ''], [[t('tasksN'), s.tasks], [t('acc'), pc(s.accuracy)], [t('minTotal'), s.minutes], [t('retention'), pc(s.retention)], [t('hintShare'), pc(s.hints)], [t('streak'), C.streak(S.days, today())]])}
-        <h2>${t('last14')}</h2>${table([t('dateH'), '', t('tasksN'), t('acc')], s.days.map(d => [d.date.slice(5), `<meter max="${max}" value="${d.n}"></meter>`, d.n, d.n ? Math.round(100 * d.ok / d.n) + '%' : '—']))}
+        <h2>${t('last14')}</h2><div class="chart" role="img" aria-label="${t('last14')}">${s.days.map(d => `<div class="bar" title="${d.date}: ${d.n} ${t('tasksN')}, ${t('acc')} ${d.n ? Math.round(100 * d.ok / d.n) + '%' : '—'}"><span class="n">${d.n || ''}</span><span class="col" style="height:${Math.round(100 * d.n / max)}%"><span class="ok" style="height:${d.n ? Math.round(100 * d.ok / d.n) : 0}%"></span></span><span class="d">${d.date.slice(8)}</span></div>`).join('')}</div><p class="legend"><small><span class="sw all"></span> ${t('tasksN')} <span class="sw ok"></span> ${t('right').replace('!', '')}</small></p>
         <h2>${t('byStrand')}</h2>${Object.entries(STRANDS).map(([id, name]) => { const all = TOPICS.filter(x => x.s === id), n = all.filter(x => S.topic[x.id]?.mastered).length; return `<p>${tx(name)}: ${n}/${all.length}<br><progress max="${all.length}" value="${n}"></progress></p>`; }).join('')}
         <h2>${t('weak')}</h2><ul>${w.length ? w.map(id => `<li>${topicBtn(id)} ${C.accuracy(S.topic[id].hist)}%</li>`).join('') : `<li>${t('none')}</li>`}</ul>
         <h2>${t('levels')}</h2><ul>${S.diag.map(d => `<li>${esc(d.date)}: ${d.level ? Number(d.level) : t('below')}</li>`).join('') || `<li>${t('none')}</li>`}</ul>
-        <h2>${t('badges')}</h2><ul>${badges().map(([id, got]) => `<li>${got ? '[x]' : '[ ]'} ${t(id)}</li>`).join('')}</ul>
+        <h2>${t('badges')}</h2><ul>${badges().map(([id, got]) => `<li data-got="${got}">${got ? '🏅' : '🔒'} ${t(id)}</li>`).join('')}</ul>
         <p>${btn('nav', t('weekH'), 'week', 'data-testid="to-week"')}</p>
         <p>${btn('setup', t('setup'))} ${btn('placement', t('test'), '', 'data-testid="retake"')}</p><p>${LANGS.map(l => btn('lang', l.toUpperCase(), l)).join(' ')}</p>
         <h2>${t('links')}</h2><ul>${S.links.map((u, i) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a> ${btn('unlink', t('del'), i)}</li>`).join('')}</ul>
