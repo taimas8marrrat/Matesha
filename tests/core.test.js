@@ -235,3 +235,18 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
   const late = mk(); late.topic.order = { hist: [1, 1, 1, 1, 1, 1, 1, 1], mastered: true, due: '2026-10-01' }; assert(R.profile(late, day).mid < R.profile(more, day).mid);
   assert(R.gains(mk(), TOPICS, day).length === 3);
   console.log('OK readiness: empty', empty.low + '-' + empty.high, 'full', full.low + '-' + full.high, 'mixed', mixed.low + '-' + mixed.high); }
+
+{ // answers typed the way learners write them
+  const ok = (type, a, i) => assert(C.check({ type, a }, i), `${a} <- ${i}`), no = (type, a, i) => assert(!C.check({ type, a }, i), `${a} !<- ${i}`);
+  ok('num', '4', 'x = 4'); ok('num', '-3', 'x₁ = −3'); ok('num', '76', '76°'); ok('num', '120', '120 м²'); ok('num', '300', '300 ₸'); ok('num', '12', '12 km');
+  ok('set', '4;5', '4, 5'); ok('set', '4;5', '5 4'); ok('set', '4;5', 'x₁ = 4; x₂ = 5'); ok('set', '0.5;2', '0,5;2'); ok('num', '4.5', '4,5');
+  no('num', '23', '2 3'); no('num', '5', '5x'); no('set', '4;5', '4,5;6'); no('set', '4;5', '4');
+  // shown text has no "1x", "+ 0", "+ −" after tidy, in any task type
+  require('../app/js/topics3.js'); require('../app/js/topics4.js'); require('../app/js/topics5.js');
+  const Tidy = require('../app/js/tidy.js'), ugly = /(^|[^\d.,\w])1[a-zA-Zα-ω]|[+−-] 0[a-zα-ω]|[+−] 0(?![\d.,])|\^1(?![\d.,])|\+ −|− −|\+ -/;
+  for (const t of TOPICS) for (const k of Gen.kinds(t.id)) for (let i = 0; i < 300; i++) {
+    const x = Tidy.tidy(k === 'calc' ? Gen.G[t.id](r) : k === 'check' ? Gen.check(t.id, r) : Gen.V[t.id][k](r));
+    for (const s of [x.q, x.steps].flat(2)) if (typeof s === 'string') assert(!ugly.test(s), `${t.id}/${k}: ${s}`);
+  }
+  console.log('OK typed answers and clean text');
+}

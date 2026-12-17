@@ -10,6 +10,7 @@
     if (!task) return task;
     if (task.q !== undefined) task.q = deep(task.q);
     if (Array.isArray(task.steps)) task.steps = deep(task.steps);
+    if (Array.isArray(task.parts)) task.parts = task.parts.map(p => ({ ...p, q: deep(p.q) }));
     if (Array.isArray(task.wrong) && task.type !== 'choice') task.wrong = task.wrong.filter(([v]) => { try { return !C.check(task, v); } catch (e) { return true; } });
     return task;
   }
