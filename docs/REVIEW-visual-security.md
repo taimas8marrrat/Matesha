@@ -13,6 +13,7 @@ How it was checked: every figure type drawn with edge-case numbers; each screen 
 | Design | Active "?" tab: 48 px pill in a 40 px slot stuck out of the screen | Narrower pill for that tab |
 | A11y | Answer field in a task had no label (screen readers) | aria-label "Твой ответ" |
 | Security | Imported progress file: `target` (goal score) was printed into the page unchecked | Forced to a number 5–50 on load/import (CSP already blocked scripts; this closes the HTML injection) |
+| CI | APK workflow: actions on moving tags | Pinned to SHAs, checkout without stored token |
 | CI | Every job had Pages write and OIDC rights; actions referenced by moving tags | Read-only by default, Pages rights only in deploy; actions pinned to commit SHAs; checkout without stored token; Dependabot updates the pins monthly |
 
 Contrast: axe found no colour-contrast failures in any language or theme.
@@ -24,6 +25,7 @@ Contrast: axe found no colour-contrast failures in any language or theme.
 - No secrets in the repository.
 
 ## Left
+- **APK signing key is public.** `android-app/matesha-public.keystore` and its password are in the repo, so anyone can sign a fake APK that Android accepts as an update of Matesha. Fix: make a private key and put it in the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (the workflow already uses them). Note: phones with the current APK must reinstall once after the key changes.
 - Grade chips in the Library scroll sideways with a hidden scrollbar; fine, but a fade at the edge would hint there are more.
 - `style-src 'unsafe-inline'` stays: the 14-day chart uses inline heights.
 
