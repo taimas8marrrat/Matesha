@@ -208,7 +208,7 @@
       run.items.forEach((it, i) => { const b = (byType[kindAt(i)] ||= [0, 0]); b[0] += Exam.points(it, run.answers[i]); b[1] += Exam.max(it); });
       const lost = (it, i) => (it.parts || [it]).filter((p, j) => (it.parts ? (run.answers[i] || [])[j] !== p.a : Exam.points(it, run.answers[i]) < Exam.max(it))).map(p => p.id);
       const missed = [...new Set(run.items.flatMap((it, i) => lost(it, i)))];
-      if (run.answers.some(x => x !== undefined && x !== null && x !== '' && !(Array.isArray(x) && !x.length))) S.exams = [...S.exams, { date: today(), kind: run.exam, score: run.score, max: run.max, pred: run.exam === 'prof' ? Math.round(Ready.profile(S, today()).topics * 10) / 10 : null, byType, missed, knownMissed: missed.filter(id => S.topic[id]?.mastered),
+      if (run.answers.some(x => x !== undefined && x !== null && x !== '' && !(Array.isArray(x) && !x.length))) S.exams = [...S.exams, { date: today(), kind: run.exam, ctx: run.items.find(x => x.ctx)?.ctx, score: run.score, max: run.max, pred: run.exam === 'prof' ? Math.round(Ready.profile(S, today()).topics * 10) / 10 : null, byType, missed, knownMissed: missed.filter(id => S.topic[id]?.mastered),
         blank: run.items.filter((it, i) => run.answers[i] == null || (Array.isArray(run.answers[i]) && !run.answers[i].length)).length, slow: run.items.filter(it => (it.sec || 0) > Ready.SEC_BUDGET).length }].slice(-30);
       // a mock shows where points really leak: a missed topic returns to the route or comes up for review
       run.items.forEach((it, i) => (it.parts || [it]).forEach((p, j) => {
@@ -433,7 +433,7 @@
     // one task per theme of the maths literacy specification
     const lit = [['logic', 'rev'], ['linear', 'word'], ['charts', 'word'], ['median', 'calc'], ['prob', 'word'], ['linfun', 'word'], ['pattern', 'word'], ['rect', 'word'], ['charts', 'graph'], ['surface', 'word']];
     const prof = TOPICS.filter(x => x.g >= 7 && x.g <= 11).map(x => x.id);
-    const items = kind === 'lit' ? lit.map(([id, k]) => { const task = window.Tidy.tidy(k === 'calc' ? G[id](Math.random) : Gen.V[id][k](Math.random)); return { ...task, id, type: 'choice', options: options(task, 5, Math.random) }; }) : Exam.profile(Math.random, prof).map(it => window.Tidy.tidy(it));
+    const items = kind === 'lit' ? lit.map(([id, k]) => { const task = window.Tidy.tidy(k === 'calc' ? G[id](Math.random) : Gen.V[id][k](Math.random)); return { ...task, id, type: 'choice', options: options(task, 5, Math.random) }; }) : Exam.profile(Math.random, prof, S.exams.filter(e => e.kind === 'prof').at(-1)?.ctx).map(it => window.Tidy.tidy(it));
     const end = Date.now() + (kind === 'lit' ? 20 : 80) * 60000;
     startRun('exam', items, { exam: kind, end });
     const tick = () => { const el = document.getElementById('clock'); if (el) el.textContent = clock(); if (run.end <= Date.now()) finish(); };
