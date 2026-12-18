@@ -90,6 +90,28 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
   }
   console.log('OK high level:', Object.keys(Exam.HARD).join(' '));
 }
+{
+  // mock variety: every situation gives 5 clean tasks with one right option among 4; the last situation is not repeated
+  const known = new Set(TOPICS.map(t => t.id));
+  for (const name of Object.keys(Exam.CTX)) for (let i = 0; i < 2000; i++) {
+    const set = Exam.CTX[name](r);
+    assert.strictEqual(set.length, 5);
+    for (const x of set) {
+      const text = JSON.stringify(x);
+      assert(!/NaN|undefined|Infinity|− −|\+ -/.test(text), text);
+      assert(Gen.G[x.id] && known.has(x.id), 'context id ' + x.id);
+      assert(x.options.length === 4 && new Set(x.options).size === 4 && x.options.filter(o => C.check({ ...x, type: 'num' }, o)).length === 1, text);
+    }
+  }
+  for (let i = 0; i < 500; i++) { const last = Object.keys(Exam.CTX)[i % 9]; assert(Exam.profile(r, ids2, last).filter(x => x.block === 'context').every(x => x.ctx !== last)); }
+  for (const id of Object.keys(Exam.MULTI)) for (let i = 0; i < 2000; i++) {
+    const x = Exam.multi(r, id), text = JSON.stringify(x);
+    assert(!/NaN|undefined|− −|\+ -/.test(text), text);
+    assert(x.options.length === 5 && new Set(x.options).size === 5 && x.a.length >= 1 && x.a.length <= 3 && x.a.every(v => x.options.includes(v)), text);
+  }
+  for (const [a, b] of Exam.PAIRS) assert(Gen.G[a] && Gen.G[b], 'pair ' + a + b);
+  console.log('OK mock variety:', Object.keys(Exam.CTX).length, 'situations,', Object.keys(Exam.MULTI).length, 'multi,', Exam.PAIRS.length, 'pairs,', Object.keys(Exam.HARD).length, 'high');
+}
 
 {
   const S = { topic: {}, goal: ['ent'], grade: 9, minutes: 60, perWeek: 7, deadline: '2027-03-01', log: {}, review: { n: 4, ok: 3 } };
