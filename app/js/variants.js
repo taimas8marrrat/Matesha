@@ -1,7 +1,7 @@
 /* Task types besides plain calculation: word = real-life problem, rev = reverse problem, graph = read a drawing,
    check = "is this solution right?" (built from any calc task). A task may carry fig for figures.js. */
 (function (root) {
-  const Gen = root.Gen || require('./gen2.js'), { G, frac, gcd } = Gen;
+  const Gen = root.Gen || require('./gen2.js'), { G, frac, gcd, pl } = Gen;
   const int = (r, a, b) => a + Math.floor(r() * (b - a + 1));
   const nz = (r, a, b) => int(r, a, b) || 1;
   const pick = (r, l) => l[int(r, 0, l.length - 1)];
@@ -14,19 +14,19 @@
 
   add('order', {
     word: r => { const k = int(r, 2, 9), p = int(r, 3, 20) * 10, d = int(r, 2, 9) * 50;
-      return n(L(`Купили ${k} булочек по ${p} ₸ и сок за ${d} ₸. Сколько заплатили?`, `${p} ₸-ден ${k} тоқаш және ${d} ₸-ге шырын алынды. Барлығы қанша?`, `${k} buns at ${p} ₸ and juice for ${d} ₸. Total?`), k * p + d, [`${k} · ${p} = ${k * p}`, `${k * p} + ${d} = ${k * p + d}`], [[k * (p + d), 'order']]); },
+      return n(L(`Купили ${pl(k, 'булочку', 'булочки', 'булочек')} по ${p} ₸ и сок за ${d} ₸. Сколько заплатили?`, `${p} ₸-ден ${k} тоқаш және ${d} ₸-ге шырын алынды. Барлығы қанша?`, `${k} buns at ${p} ₸ and juice for ${d} ₸. Total?`), k * p + d, [`${k} · ${p} = ${k * p}`, `${k * p} + ${d} = ${k * p + d}`], [[k * (p + d), 'order']]); },
     rev: r => { const a = int(r, 2, 20), b = int(r, 2, 9), x = int(r, 2, 9);
       return n(L(`${a} + x · ${b} = ${a + x * b}. Найди x`, `${a} + x · ${b} = ${a + x * b}. x-ті тап`, `${a} + x · ${b} = ${a + x * b}. Find x`), x, [`x · ${b} = ${x * b}`, `x = ${x}`], [[x * b, 'noDivide']]); } });
   add('muldiv', {
     word: r => { const box = int(r, 6, 24), k = int(r, 4, 30);
-      return n(L(`${box * k} тетрадей разложили по ${box} в коробку. Сколько коробок?`, `${box * k} дәптерді ${box}-нан қорапқа салды. Неше қорап?`, `${box * k} notebooks, ${box} per box. How many boxes?`), k, [`${box * k} : ${box} = ${k}`], [[box * box * k, 'formula']]); },
+      return n(L(`${pl(box * k, 'тетрадь', 'тетради', 'тетрадей')} разложили по ${box} в коробку. Сколько коробок?`, `${box * k} дәптерді ${box}-нан қорапқа салды. Неше қорап?`, `${box * k} notebooks, ${box} per box. How many boxes?`), k, [`${box * k} : ${box} = ${k}`], [[box * box * k, 'formula']]); },
     rev: r => { const b = int(r, 3, 12), q = int(r, 5, 40), rem = int(r, 1, b - 1);
       return n(L(`Число при делении на ${b} даёт ${q} и остаток ${rem}. Какое это число?`, `Санды ${b}-ге бөлгенде ${q} шығып, ${rem} қалдық қалды. Сан қандай?`, `A number divided by ${b} gives ${q} remainder ${rem}. The number?`), b * q + rem, [`${b} · ${q} + ${rem}`], [[b * q]]); } });
   add('units', {
     word: r => { const km = int(r, 1, 4), m = int(r, 1, 9) * 100;
       return n(L(`До школы ${km} км ${m} м. Сколько это метров?`, `Мектепке дейін ${km} км ${m} м. Бұл неше метр?`, `School is ${km} km ${m} m away. In metres?`), km * 1000 + m, [`${km} · 1000 + ${m}`], [[km * 100 + m, 'unit']]); },
     rev: r => { const h = int(r, 1, 5), m = pick(r, [10, 15, 20, 30, 45]);
-      return n(L(`${h * 60 + m} минут = ${h} ч и сколько минут?`, `${h * 60 + m} минут = ${h} сағ және неше минут?`, `${h * 60 + m} minutes = ${h} h and how many minutes?`), m, [`${h * 60 + m} − ${h} · 60`], [[h * 60 + m - h * 100, 'unit']]); } });
+      return n(L(`${pl(h * 60 + m, 'минута', 'минуты', 'минут')} = ${h} ч и сколько минут?`, `${h * 60 + m} минут = ${h} сағ және неше минут?`, `${h * 60 + m} minutes = ${h} h and how many minutes?`), m, [`${h * 60 + m} − ${h} · 60`], [[h * 60 + m - h * 100, 'unit']]); } });
   add('motion', {
     word: r => { const v1 = int(r, 40, 80), v2 = int(r, 40, 80), t = int(r, 2, 5);
       return n(L(`Две машины едут навстречу: ${v1} и ${v2} км/ч. Встретились через ${t} ч. Расстояние между городами (км)?`, `Екі көлік қарсы жүрді: ${v1} және ${v2} км/сағ. ${t} сағаттан кейін кездесті. Арақашықтық (км)?`, `Two cars drive toward each other at ${v1} and ${v2} km/h and meet after ${t} h. Distance (km)?`), (v1 + v2) * t, [`v = ${v1} + ${v2} = ${v1 + v2}`, `s = ${v1 + v2} · ${t}`], [[Math.abs(v1 - v2) * t, 'formula']]); },
@@ -46,7 +46,7 @@
       return n(L(`${a}/${d} + x = ${a + x}/${d}. Найди x`, `${a}/${d} + x = ${a + x}/${d}. x-ті тап`, `${a}/${d} + x = ${a + x}/${d}. Find x`), frac(x, d), [`x = ${a + x}/${d} − ${a}/${d}`], [[frac(a + x + a, d), 'sign']]); } });
   add('fracMul', {
     word: r => { const b = int(r, 3, 8), a = int(r, 1, b - 1), total = b * int(r, 2, Math.max(2, Math.floor(36 / b)));
-      return n(L(`В классе ${total} учеников, ${a}/${b} из них ходят в кружок. Сколько это человек?`, `Сыныпта ${total} оқушы, оның ${a}/${b} бөлігі үйірмеге барады. Неше адам?`, `${a}/${b} of ${total} students attend a club. How many?`), total / b * a, [`${total} : ${b} = ${total / b}`, `${total / b} · ${a}`], [[total - a], [total / b]]); },
+      return n(L(`В классе ${pl(total, 'ученик', 'ученика', 'учеников')}, ${a}/${b} из них ходят в кружок. Сколько это человек?`, `Сыныпта ${total} оқушы, оның ${a}/${b} бөлігі үйірмеге барады. Неше адам?`, `${a}/${b} of ${total} students attend a club. How many?`), total / b * a, [`${total} : ${b} = ${total / b}`, `${total / b} · ${a}`], [[total - a], [total / b]]); },
     rev: r => { const b = int(r, 3, 8), a = int(r, 1, b - 1), part = a * int(r, 2, 12);
       return n(L(`${a}/${b} числа равны ${part}. Найди число`, `Санның ${a}/${b} бөлігі ${part}. Санды тап`, `${a}/${b} of a number is ${part}. Find the number`), part / a * b, [`${part} : ${a} = ${part / a}`, `${part / a} · ${b}`], [[frac(part * a, b), 'flip']]); } });
   add('decimals', {
@@ -56,9 +56,9 @@
       return n(L(`x + ${a / 10} = ${b / 10}. Найди x`, `x + ${a / 10} = ${b / 10}. x-ті тап`, `x + ${a / 10} = ${b / 10}. Find x`), (b - a) / 10, [`x = ${b / 10} − ${a / 10}`], [[(b + a) / 10, 'transfer']]); } });
   add('gcdlcm', {
     word: r => { const [a, b] = pick(r, [[4, 6], [6, 8], [10, 15], [12, 18], [9, 12], [8, 20]]), l = a * b / gcd(a, b);
-      return n(L(`Один автобус ходит каждые ${a} минут, другой каждые ${b}. Сейчас они вместе. Через сколько минут снова?`, `Бір автобус ${a} минут сайын, екіншісі ${b} минут сайын жүреді. Қазір бірге. Неше минуттан кейін тағы кездеседі?`, `Buses leave every ${a} and every ${b} minutes and are together now. Next time in how many minutes?`), l, [`LCM(${a}, ${b}) = ${l}`], [[a * b, 'gcdMix'], [a + b]]); },
+      return n(L(`Один автобус ходит каждые ${a} мин, другой каждые ${b} мин. Сейчас они вместе. Через сколько минут снова?`, `Бір автобус ${a} минут сайын, екіншісі ${b} минут сайын жүреді. Қазір бірге. Неше минуттан кейін тағы кездеседі?`, `Buses leave every ${a} and every ${b} minutes and are together now. Next time in how many minutes?`), l, [`LCM(${a}, ${b}) = ${l}`], [[a * b, 'gcdMix'], [a + b]]); },
     rev: r => { const g = int(r, 3, 9), a = g * 2, b = g * 3;
-      return n(L(`Из ${a} яблок и ${b} груш делают одинаковые наборы без остатка. Наибольшее число наборов?`, `${a} алма мен ${b} алмұрттан қалдықсыз бірдей жиынтық жасалады. Ең көп жиынтық саны?`, `${a} apples and ${b} pears go into identical sets with none left. Most sets possible?`), g, [`GCD(${a}, ${b}) = ${g}`], [[6 * g, 'gcdMix']]); } });
+      return n(L(`Яблок ${a}, груш ${b}. Из них делают одинаковые наборы без остатка. Наибольшее число наборов?`, `${a} алма мен ${b} алмұрттан қалдықсыз бірдей жиынтық жасалады. Ең көп жиынтық саны?`, `${a} apples and ${b} pears go into identical sets with none left. Most sets possible?`), g, [`GCD(${a}, ${b}) = ${g}`], [[6 * g, 'gcdMix']]); } });
   add('percent', {
     word: r => { const price = int(r, 2, 40) * 500, d = pick(r, [10, 15, 20, 30, 40]);
       return n(L(`Куртка стоила ${price} ₸, скидка ${d}%. Сколько платить?`, `Күрте ${price} ₸ болды, жеңілдік ${d}%. Қанша төлеу керек?`, `A jacket cost ${price} ₸, ${d}% off. What do you pay?`), price * (100 - d) / 100, [`100% − ${d}% = ${100 - d}%`, `${price} · ${(100 - d) / 100}`], [[price - d, 'pctAsNum'], [price * d / 100]]); },
@@ -66,7 +66,7 @@
       return n(L(`После подорожания на ${p}% товар стоит ${x * (100 + p) / 100} ₸. Старая цена?`, `${p}% қымбаттағаннан кейін тауар ${x * (100 + p) / 100} ₸. Бұрынғы бағасы?`, `After a ${p}% rise the price is ${x * (100 + p) / 100} ₸. The old price?`), x, [`${x * (100 + p) / 100} = ${(100 + p) / 100} · x`], [[x * (100 + p) / 100 * (100 - p) / 100, 'pctAsNum']]); } });
   add('ratio', {
     word: r => { const k = int(r, 2, 6), g = int(r, 2, 6) * 50, m = k * int(r, 2, 4);
-      return n(L(`На ${k} порции нужно ${g * k} г риса. Сколько граммов на ${m} порций?`, `${k} порцияға ${g * k} г күріш керек. ${m} порцияға неше грамм?`, `${k} servings need ${g * k} g of rice. Grams for ${m} servings?`), g * m, [`${g * k} : ${k} = ${g}`, `${g} · ${m}`], [[g * k + m]]); },
+      return n(L(`На ${pl(k, 'порцию', 'порции', 'порций')} нужно ${g * k} г риса. Сколько граммов на ${pl(m, 'порцию', 'порции', 'порций')}?`, `${k} порцияға ${g * k} г күріш керек. ${m} порцияға неше грамм?`, `${k} servings need ${g * k} g of rice. Grams for ${m} servings?`), g * m, [`${g * k} : ${k} = ${g}`, `${g} · ${m}`], [[g * k + m]]); },
     rev: r => { const a = int(r, 2, 5), b = a + int(r, 1, 4), k = int(r, 3, 15);
       return n(L(`${(a + b) * k} ₸ разделили в отношении ${a}:${b}. Большая часть?`, `${(a + b) * k} ₸ ${a}:${b} қатынасында бөлінді. Үлкен бөлігі?`, `${(a + b) * k} ₸ is split ${a}:${b}. The larger share?`), b * k, [`${(a + b) * k} : ${a + b} = ${k}`, `${k} · ${b}`], [[a * k]]); } });
   add('signed', {
@@ -76,7 +76,7 @@
       return n(L(`x + (${a}) = ${x + a}. Найди x`, `x + (${a}) = ${x + a}. x-ті тап`, `x + (${a}) = ${x + a}. Find x`), x, [`x = ${x + a} − (${a})`], [[x + 2 * a, 'sign']]); } });
   add('linear', {
     word: r => { const x = int(r, 3, 40), k = int(r, 2, 5), extra = int(r, 1, 9) * 100, price = x * 10;
-      return n(L(`${k} одинаковых билета и сбор ${extra} ₸ стоят ${k * price + extra} ₸. Цена одного билета?`, `${k} бірдей билет пен ${extra} ₸ алым ${k * price + extra} ₸ тұрады. Бір билет бағасы?`, `${k} equal tickets plus a ${extra} ₸ fee cost ${k * price + extra} ₸. One ticket?`), price, [`${k}x + ${extra} = ${k * price + extra}`, `${k}x = ${k * price}`, `x = ${price}`], [[frac(k * price + 2 * extra, k), 'transfer']]); },
+      return n(L(`${pl(k, 'одинаковый билет', 'одинаковых билета', 'одинаковых билетов')} и сбор ${extra} ₸ стоят ${k * price + extra} ₸. Цена одного билета?`, `${k} бірдей билет пен ${extra} ₸ алым ${k * price + extra} ₸ тұрады. Бір билет бағасы?`, `${k} equal tickets plus a ${extra} ₸ fee cost ${k * price + extra} ₸. One ticket?`), price, [`${k}x + ${extra} = ${k * price + extra}`, `${k}x = ${k * price}`, `x = ${price}`], [[frac(k * price + 2 * extra, k), 'transfer']]); },
     rev: r => { const x = nz(r, -9, 9), k = int(r, 2, 6), m = k + int(r, 1, 4), b = nz(r, -20, 20), d = (k - m) * x + b;
       return n(L(`Реши: ${k}x ${sg(b)} = ${m}x ${sg(d)}`, `Шеш: ${k}x ${sg(b)} = ${m}x ${sg(d)}`, `Solve: ${k}x ${sg(b)} = ${m}x ${sg(d)}`), x, [`${k}x − ${m}x = ${d} − (${b})`, `${k - m}x = ${d - b}`], [[-x, 'sign']]); } });
   add('powers', {
@@ -120,7 +120,7 @@
       return n(L('Найди неизвестный угол x', 'Белгісіз x бұрышын тап', 'Find the unknown angle x'), 180 - a - b, [`180° − ${a}° − ${b}°`], [[a + b]], { t: 'tri', a, b }); } });
   add('circle', {
     word: r => { const R = int(r, 2, 9) * 10, turns = int(r, 2, 20);
-      return n(L(`Колесо радиуса ${R} см сделало ${turns} оборотов. Путь равен kπ см. Найди k`, `Радиусы ${R} см дөңгелек ${turns} айналым жасады. Жол kπ см. k-ны тап`, `A wheel of radius ${R} cm turns ${turns} times. Distance is kπ cm. Find k`), 2 * R * turns, [`C = 2π·${R}`, `· ${turns}`], [[R * R * turns, 'areaPerim']]); },
+      return n(L(`Колесо радиуса ${R} см сделало ${pl(turns, 'оборот', 'оборота', 'оборотов')}. Путь равен kπ см. Найди k`, `Радиусы ${R} см дөңгелек ${turns} айналым жасады. Жол kπ см. k-ны тап`, `A wheel of radius ${R} cm turns ${turns} times. Distance is kπ cm. Find k`), 2 * R * turns, [`C = 2π·${R}`, `· ${turns}`], [[R * R * turns, 'areaPerim']]); },
     rev: r => { const R = int(r, 2, 15);
       return n(L(`Площадь круга ${R * R}π. Найди радиус`, `Дөңгелек ауданы ${R * R}π. Радиусын тап`, `A circle's area is ${R * R}π. Find the radius`), R, [`r² = ${R * R}`], [[R * R / 2, 'halfRoot']]); },
     graph: r => { const R = int(r, 2, 12);
@@ -171,9 +171,9 @@
       return n(L(`b₁ = ${b}, b₃ = ${b * q * q}, q > 0. Найди q`, `b₁ = ${b}, b₃ = ${b * q * q}, q > 0. q-ды тап`, `b₁ = ${b}, b₃ = ${b * q * q}, q > 0. Find q`), q, [`q² = ${q * q}`], [[q * q, 'noSquare']]); } });
   add('prob', {
     word: r => { const d = int(r, 1, 9), total = pick(r, [20, 25, 50, 100]);
-      return n(L(`В партии ${total} ламп, ${d} бракованных. Вероятность взять исправную?`, `${total} шамның ${d}-і ақаулы. Жарамдысын алу ықтималдығы?`, `${d} of ${total} lamps are faulty. P(picking a good one)?`), frac(total - d, total), [`${total} − ${d} = ${total - d}`, `/ ${total}`], [[frac(d, total), 'read']]); },
+      return n(L(`В партии ${pl(total, 'лампа', 'лампы', 'ламп')}, из них бракованных: ${d}. Вероятность взять исправную?`, `${total} шамның ${d}-і ақаулы. Жарамдысын алу ықтималдығы?`, `${d} of ${total} lamps are faulty. P(picking a good one)?`), frac(total - d, total), [`${total} − ${d} = ${total - d}`, `/ ${total}`], [[frac(d, total), 'read']]); },
     rev: r => { const k = int(r, 2, 9), total = k * int(r, 3, 6);
-      return n(L(`Всего ${total} шаров, P(красный) = 1/${total / k}. Сколько красных?`, `Барлығы ${total} шар, P(қызыл) = 1/${total / k}. Неше қызыл шар?`, `${total} balls, P(red) = 1/${total / k}. How many are red?`), k, [`${total} · 1/${total / k}`], [[total - k]]); } });
+      return n(L(`Всего ${pl(total, 'шар', 'шара', 'шаров')}, P(красный) = 1/${total / k}. Сколько красных?`, `Барлығы ${total} шар, P(қызыл) = 1/${total / k}. Неше қызыл шар?`, `${total} balls, P(red) = 1/${total / k}. How many are red?`), k, [`${total} · 1/${total / k}`], [[total - k]]); } });
   add('stats', {
     word: r => { const m = int(r, 60, 90), d = int(r, 1, 9);
       return n(L(`Баллы за тесты: ${m - d}, ${m}, ${m + d}. Средний балл?`, `Тест балдары: ${m - d}, ${m}, ${m + d}. Орташа балл?`, `Test scores: ${m - d}, ${m}, ${m + d}. Mean?`), m, [`${3 * m} : 3`], [[3 * m, 'noDivide']]); },
@@ -213,7 +213,7 @@
       return n(L('Сколько целых чисел в закрашенном промежутке (концы не входят)?', 'Боялған аралықта неше бүтін сан бар (ұштары кірмейді)?', 'How many integers lie in the shaded interval (ends excluded)?'), b - a - 1, [`${a} < x < ${b}`], [[b - a, 'ends'], [b - a + 1, 'ends']], { t: 'numline', a, b, closed: false }); } });
   add('logs', {
     word: r => { const k = int(r, 3, 10), s = int(r, 1, 9) * 10;
-      return n(L(`Было ${s} подписчиков, число удваивается каждый месяц. Через сколько месяцев станет ${s * 2 ** k}?`, `${s} жазылушы бар, саны ай сайын екі еселенеді. Неше айда ${s * 2 ** k} болады?`, `${s} followers double monthly. After how many months are there ${s * 2 ** k}?`), k, [`2^t = ${2 ** k}`, `t = log_2(${2 ** k})`], [[2 ** k / 2, 'logDiv']]); },
+      return n(L(`Было ${pl(s, 'подписчик', 'подписчика', 'подписчиков')}, число удваивается каждый месяц. Через сколько месяцев станет ${s * 2 ** k}?`, `${s} жазылушы бар, саны ай сайын екі еселенеді. Неше айда ${s * 2 ** k} болады?`, `${s} followers double monthly. After how many months are there ${s * 2 ** k}?`), k, [`2^t = ${2 ** k}`, `t = log_2(${2 ** k})`], [[2 ** k / 2, 'logDiv']]); },
     rev: r => { const a = pick(r, [2, 3, 5]), k = int(r, 2, 4);
       return n(L(`log_${a}(x) = ${k}. Найди x`, `log_${a}(x) = ${k}. x-ті тап`, `log_${a}(x) = ${k}. Find x`), a ** k, [`x = ${a}^${k}`], [[a * k, 'powMul']]); } });
   add('expeq', {
@@ -299,9 +299,9 @@
       return n(L(`det [${a} ${b}; k ${d}] = 0. Найди k`, `det [${a} ${b}; k ${d}] = 0. k-ны тап`, `det [${a} ${b}; k ${d}] = 0. Find k`), frac(a * d, b), [`${a}·${d} − ${b}k = 0`], [[frac(-a * d, b), 'sign']]); } });
   add('comb', {
     word: r => { const a = int(r, 2, 8), b = int(r, 2, 8), cc = int(r, 2, 5);
-      return n(L(`${a} футболок, ${b} брюк, ${cc} пар обуви. Сколько разных комплектов?`, `${a} футболка, ${b} шалбар, ${cc} жұп аяқ киім. Неше түрлі жиынтық?`, `${a} shirts, ${b} trousers, ${cc} pairs of shoes. How many outfits?`), a * b * cc, [`${a}·${b}·${cc}`], [[a + b + cc, 'formula']]); },
+      return n(L(`Футболок: ${a}, брюк: ${b}, пар обуви: ${cc}. Сколько разных комплектов?`, `${a} футболка, ${b} шалбар, ${cc} жұп аяқ киім. Неше түрлі жиынтық?`, `${a} shirts, ${b} trousers, ${cc} pairs of shoes. How many outfits?`), a * b * cc, [`${a}·${b}·${cc}`], [[a + b + cc, 'formula']]); },
     rev: r => { const m = int(r, 3, 6); let f = 1; for (let i = 2; i <= m; i++) f *= i;
-      return n(L(`Сколькими способами можно поставить ${m} книг в ряд?`, `${m} кітапты қатарға неше тәсілмен қоюға болады?`, `In how many orders can ${m} books stand in a row?`), f, [`${m}!`], [[m * m, 'formula']]); } });
+      return n(L(`Сколькими способами можно поставить ${pl(m, 'книгу', 'книги', 'книг')} в ряд?`, `${m} кітапты қатарға неше тәсілмен қоюға болады?`, `In how many orders can ${m} books stand in a row?`), f, [`${m}!`], [[m * m, 'formula']]); } });
   add('expect', {
     word: r => { const price = int(r, 2, 9) * 100, prize = price * int(r, 3, 8), total = 100, wins = int(r, 1, 5);
       return n(L(`${total} билетов по ${price} ₸, выигрышных ${wins} по ${prize} ₸. Средняя потеря на билет (₸)?`, `${price} ₸-ден ${total} билет, ${wins} ұтысты билет ${prize} ₸-ден. Бір билеттен орташа шығын (₸)?`, `${total} tickets at ${price} ₸, ${wins} winners of ${prize} ₸. Average loss per ticket (₸)?`), price - wins * prize / total, [`E = ${wins}/100 · ${prize} = ${wins * prize / total}`, `${price} − E`], [[wins * prize / total, 'read']]); },
@@ -321,7 +321,7 @@
     word: r => { const a = int(r, 2, 8) * 10, b = 100 - a, x = pick(r, [1, 2, 3]), y = pick(r, [4, 5]);
       return n(L(`Завод А даёт ${a}% деталей (брак ${x}%), Б ${b}% (брак ${y}%). Деталь бракованная. P(она с А)?`, `А зауыты бөлшектің ${a}%-ын (ақау ${x}%), Б ${b}%-ын (ақау ${y}%) береді. Бөлшек ақаулы. Оның А-дан болу ықтималдығы?`, `Plant A makes ${a}% of parts (${x}% faulty), B ${b}% (${y}% faulty). A part is faulty. P(from A)?`), frac(a * x, a * x + b * y), [`${a}·${x} / (${a}·${x} + ${b}·${y})`], [[frac(a, 100), 'baseRate']]); },
     rev: r => { const total = int(r, 2, 9) * 100, ill = total / 10, tp = ill * 9 / 10, fp = (total - ill) / 10;
-      return n(L(`Из ${total} человек больны ${ill}; тест плюс у ${tp} больных и ${fp} здоровых. Всего плюсов?`, `${total} адамның ${ill}-і ауру; тест ${tp} ауруда және ${fp} сауда оң. Барлық оң нәтиже?`, `Of ${total} people ${ill} are ill; the test is positive for ${tp} ill and ${fp} healthy. Total positives?`), tp + fp, [`${tp} + ${fp}`], [[tp]]); } });
+      return n(L(`Из ${total} человек больны ${ill}; тест положителен у больных: ${tp}, у здоровых: ${fp}. Всего плюсов?`, `${total} адамның ${ill}-і ауру; тест ${tp} ауруда және ${fp} сауда оң. Барлық оң нәтиже?`, `Of ${total} people ${ill} are ill; the test is positive for ${tp} ill and ${fp} healthy. Total positives?`), tp + fp, [`${tp} + ${fp}`], [[tp]]); } });
   add('complex', {
     word: r => { const a = int(r, 1, 9), b = int(r, 1, 9), d = int(r, 1, 9), e = int(r, 1, 9);
       return n(L(`Действительная часть (${a} + ${b}i)(${d} + ${e}i)?`, `(${a} + ${b}i)(${d} + ${e}i) нақты бөлігі?`, `Real part of (${a} + ${b}i)(${d} + ${e}i)?`), a * d - b * e, [`${a}·${d} − ${b}·${e}`], [[a * d + b * e, 'sign']]); },
@@ -348,7 +348,7 @@
       return c(L(`Реши: √(x − ${k}) < ${b}`, `Шеш: √(x − ${k}) < ${b}`, `Solve: √(x − ${k}) < ${b}`), `[${k}; ${hi})`, [`(−∞; ${hi})`, `[${k}; ${b + k})`, `(${hi}; +∞)`], [`x − ${k} ≥ 0`, `x − ${k} < ${b * b}`]); } });
   add('pattern', {
     word: r => { const k = int(r, 4, 15);
-      return n(L(`Из спичек складывают квадраты в ряд: 1 квадрат 4 спички, каждый следующий ещё 3. Сколько спичек на ${k} квадратов?`, `Сіріңкеден қатар квадраттар жасалады: біріншісіне 4, әр келесісіне тағы 3. ${k} квадратқа неше сіріңке?`, `Squares in a row from matches: 4 for the first, 3 more for each next. Matches for ${k} squares?`), 3 * k + 1, [`4 + 3·${k - 1}`], [[4 * k, 'formula']]); },
+      return n(L(`Из спичек складывают квадраты в ряд: 1 квадрат 4 спички, каждый следующий ещё 3. Сколько спичек на ${pl(k, 'квадрат', 'квадрата', 'квадратов')}?`, `Сіріңкеден қатар квадраттар жасалады: біріншісіне 4, әр келесісіне тағы 3. ${k} квадратқа неше сіріңке?`, `Squares in a row from matches: 4 for the first, 3 more for each next. Matches for ${k} squares?`), 3 * k + 1, [`4 + 3·${k - 1}`], [[4 * k, 'formula']]); },
     rev: r => { const q = pick(r, [2, 3]), a = int(r, 1, 6);
       return n(L(`Продолжи: ${[0, 1, 2, 3].map(i => a * q ** i).join(', ')}, ...`, `Жалғастыр: ${[0, 1, 2, 3].map(i => a * q ** i).join(', ')}, ...`, `Continue: ${[0, 1, 2, 3].map(i => a * q ** i).join(', ')}, ...`), a * q ** 4, [`· ${q}`], [[a * q ** 3 + (a * q ** 3 - a * q ** 2), 'formula']]); } });
   add('charts', {
@@ -365,7 +365,7 @@
     word: r => { const total = int(r, 25, 35), a = int(r, 8, 14), b = int(r, 8, 14), both = int(r, 2, 6);
       return n(L(`В классе ${total}. В футбол играют ${a}, в шахматы ${b}, в оба ${both}. Сколько не играют ни во что?`, `Сыныпта ${total}. Футбол ${a}, шахмат ${b}, екеуін де ${both}. Ештеңе ойнамайтыны неше?`, `Class of ${total}: ${a} play football, ${b} chess, ${both} both. How many play neither?`), total - (a + b - both), [`${a} + ${b} − ${both} = ${a + b - both}`, `${total} − ${a + b - both}`], [[total - a - b, 'twice']]); },
     rev: r => { const k = int(r, 3, 20);
-      return n(L(`В мешке ${k} красных и ${k + 2} синих. Сколько шаров взять вслепую, чтобы точно были два разных цвета?`, `Қапта ${k} қызыл, ${k + 2} көк шар. Екі түрлі түс болуы үшін қараусыз неше шар алу керек?`, `${k} red and ${k + 2} blue balls. How many to draw to be sure of two colours?`), k + 3, [`${k + 2} + 1`], [[2, 'read'], [k + 1]]); } });
+      return n(L(`В мешке красных шаров: ${k}, синих: ${k + 2}. Сколько шаров взять вслепую, чтобы точно были два разных цвета?`, `Қапта ${k} қызыл, ${k + 2} көк шар. Екі түрлі түс болуы үшін қараусыз неше шар алу керек?`, `${k} red and ${k + 2} blue balls. How many to draw to be sure of two colours?`), k + 3, [`${k + 2} + 1`], [[2, 'read'], [k + 1]]); } });
   add('surface', {
     word: r => { const a = int(r, 3, 8), b = int(r, 3, 8), h = 3;
       return n(L(`Красят стены и потолок комнаты ${a} × ${b}, высота ${h} м (без окон). Сколько м²?`, `${a} × ${b}, биіктігі ${h} м бөлменің қабырғасы мен төбесі боялады (терезесіз). Неше м²?`, `Paint walls and ceiling of a ${a} × ${b} room, ${h} m high. Area (m²)?`), 2 * (a + b) * h + a * b, [`2·(${a} + ${b})·${h} + ${a}·${b}`], [[2 * (a * b + a * h + b * h)]]); },

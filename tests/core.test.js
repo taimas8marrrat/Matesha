@@ -1,6 +1,7 @@
 // run: node tests/core.test.js
 const assert = require('assert');
 const C = require('../app/js/core.js'), Gen = require('../app/js/gen.js'), { TOPICS } = require('../app/js/map.js');
+require('../app/js/drill.js');
 const collisions = {};
 let seed = 1; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const ids = new Set(TOPICS.map(t => t.id));
@@ -20,15 +21,16 @@ for (const [id, g] of Object.entries(Gen.G)) {
     }
   }
 }
-// independent check of roots
-for (let i = 0; i < 500; i++) {
+// independent check of roots: put each root back into the equation (any a, incomplete forms too)
+const forms = new Set();
+for (let i = 0; i < 2000; i++) {
   const task = Gen.G.quad(r), eq = task.q[2].split(': ')[1].replace(/−/g, '-').replace(/\s/g, '').replace('=0', '');
-  for (const x of task.a.split(';').map(Number)) {
-    const m = eq.match(/^x²(?:([+-])(\d*)x)?([+-]\d+)$/); assert(m, eq);
-    const b = m[1] ? Number(m[1] + (m[2] || 1)) : 0;
-    assert.strictEqual(x * x + b * x + Number(m[3]), 0, eq + ' x=' + x);
-  }
+  const terms = eq.match(/[+-]?[^+-]+/g), val = x => terms.reduce((s, t) => { const m = t.match(/^([+-]?)(\d*)(x²|x)?$/); assert(m, eq + ' / ' + t); const c = Number(m[1] + (m[2] || (m[3] ? 1 : 0))); return s + c * (m[3] === 'x²' ? x * x : m[3] ? x : 1); }, 0);
+  const xs = task.a.split(';').map(Number); assert(xs.length === 2 && xs[0] !== xs[1], eq);
+  for (const x of xs) assert.strictEqual(val(x), 0, eq + ' x=' + x);
+  forms.add(terms.length + (terms[0].startsWith('x') ? 'm' : 'a'));
 }
+assert(forms.size >= 4, 'quad forms: ' + [...forms]);
 for (const [a, i] of [['1.5', '1 1/2'], ['0.5', '.5'], ['7', '7.'], ['7', '+7'], ['-3', '–3'], ['5', '5%']]) assert(C.check({ type: 'num', a }, i), i);
 assert(!C.check({ type: 'num', a: '23' }, '2 3'));
 assert(C.check({ type: 'num', a: '1/2' }, '0,5') && !C.check({ type: 'num', a: '1/2' }, '') && !C.check({ type: 'num', a: '0' }, 'abc'));
@@ -249,4 +251,21 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
     for (const s of [x.q, x.steps].flat(2)) if (typeof s === 'string') assert(!ugly.test(s), `${t.id}/${k}: ${s}`);
   }
   console.log('OK typed answers and clean text');
+}
+
+{ // Russian nouns agree with the number before them ("3 шара", not "3 шаров")
+  assert.strictEqual(Gen.pl(1, 'шар', 'шара', 'шаров'), '1 шар'); assert.strictEqual(Gen.pl(22, 'шар', 'шара', 'шаров'), '22 шара');
+  assert.strictEqual(Gen.pl(12, 'шар', 'шара', 'шаров'), '12 шаров'); assert.strictEqual(Gen.pl(111, 'шар', 'шара', 'шаров'), '111 шаров');
+  const forms = [['шар', 'шара', 'шаров'], ['ученик', 'ученика', 'учеников'], ['квадрат', 'квадрата', 'квадратов'], ['оборот', 'оборота', 'оборотов'], ['подписчик', 'подписчика', 'подписчиков'],
+    ['тетрадь', 'тетради', 'тетрадей'], ['булочку', 'булочки', 'булочек'], ['книгу', 'книги', 'книг'], ['порцию', 'порции', 'порций'], ['лампа', 'лампы', 'ламп'], ['минута', 'минуты', 'минут'], ['билет', 'билета', 'билетов']];
+  const pre = /(?:^|\s)(?:из|от|до|у|без|для|с|со|к|о|об|в|во|при|за|под|над|около|по)\s$/i;
+  for (const t of TOPICS) for (const k of Gen.kinds(t.id)) for (let i = 0; i < 200; i++) {
+    const x = k === 'calc' ? Gen.G[t.id](r) : k === 'check' ? Gen.check(t.id, r) : Gen.V[t.id][k](r);
+    const ru = Array.isArray(x.q) && x.q.length === 3 && typeof x.q[0] === 'string' ? x.q[0] : '';
+    for (const m of ru.matchAll(/(?<![\d.,\/^])(\d+) (?:одинаковых |одинаковый )?([а-яё]+)/g)) {
+      if (pre.test(ru.slice(0, m.index))) continue;
+      const f = forms.find(f => f.includes(m[2])); if (f) assert(Gen.pl(+m[1], ...f).endsWith(' ' + m[2]), `${t.id}/${k}: ${ru}`);
+    }
+  }
+  console.log('OK russian plurals');
 }
