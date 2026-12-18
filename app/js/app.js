@@ -110,7 +110,7 @@
     ${field(t('target'), `<input type="number" name="target" min="5" max="50" value="${S.target}">`)}
     ${field(t('alarmAt'), `<input type="time" name="alarmAt" value="${S.alarmAt}">`)}
     ${field(t('why'), `<input name="why" maxlength="200" value="${esc(S.why)}">`)}
-    <button data-testid="save-setup">${t('save')}</button></form>`;
+    <button data-testid="save-setup">${t('save')}</button> ${S.level !== null || S.xp ? `<button type="button" data-action="cancelSetup" data-testid="cancel-setup">${t('cancel')}</button>` : ''}</form>`;
 
   const lastDay = () => Object.keys(S.days).sort().pop();
   const away = () => (lastDay() ? C.daysBetween(lastDay(), today()) : 0);
@@ -316,6 +316,7 @@
       const pace = pr && (pr.gap < 0 ? `${t('behind')} ${-pr.gap}` : pr.gap > 0 ? `${t('ahead')} ${pr.gap}` : t('onTrack'));
       const lastTest = S.diag.at(-1), weeklyDue = masteredCount() >= 2 && (!S.lastCheck || C.daysBetween(S.lastCheck, today()) >= 7);
       return `<section class="hero">${sprout()}<div><h1>${esc(S.name)}: ${rankName()}</h1><p>${t(msg)}</p></div></section>${S.why ? `<blockquote>${esc(S.why)}</blockquote>` : ''}
+        ${S.deadline < today() ? `<div data-block="tip" data-testid="deadline-past"><p>${t('deadlinePast')}</p><p>${btn('setup', t('changeDate'), '', 'data-testid="change-date"')}</p></div>` : ''}
         <div data-block="start">${btn('daily', t(away() >= 3 ? 'comeback' : 'start'), '', 'data-testid="start"')} ${btn('quick', t('quick'), '', 'data-testid="quick"')}</div>
         <p><small>${t('todayWhat')}</small></p>
         ${S.helped ? '' : `<div data-block="tip" data-testid="first-tip"><p>${t('firstTip')}</p><p>${btn('nav', t('help'), 'help', 'data-testid="tip-help"')}</p></div>`}
@@ -441,7 +442,7 @@
 
   const actions = {
     // (sharing text now starts with the week summary)
-    lang: a => { S.ui = a; save(); render(); }, nav: a => go(a), daily: startDaily, placement: startPlacement, setup: () => { S.ready = false; render(); },
+    lang: a => { S.ui = a; save(); render(); }, nav: a => go(a), daily: startDaily, placement: startPlacement, setup: () => { S.ready = false; render(); }, cancelSetup: () => { S.ready = true; render(); },
     quick: startQuick,
     later: () => { const [it] = run.items.splice(run.i, 1); it.sec = (it.sec || 0) + (Date.now() - run.at) / 1000; run.items.push(it); run.at = Date.now(); render(); },
     pick: a => { if (Date.now() - run.at > 350) submit(run.items[run.i].options[+a]); }, skip: () => { if (Date.now() - run.at > 350) submit(null); }, advance, hint: () => { run.hint++; render(); },

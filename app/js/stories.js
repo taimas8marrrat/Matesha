@@ -3,12 +3,12 @@
 (function (root) {
   const Gen = root.Gen || require('./variants.js'), V = Gen.V;
   const int = (r, a, b) => a + Math.floor(r() * (b - a + 1));
-  const L = (ru, kk, en) => [ru, kk, en];
+  const L = (ru, kk, en) => [ru, kk, en], pl = Gen.pl;
   const n = (q, a, steps, wrong = []) => ({ type: 'num', q, a: String(a), steps, wrong: wrong.filter(([v]) => String(v) !== String(a)).map(([v, k]) => [String(v), k]) });
   const S = {
     geom: [
       r => { const b = int(r, 2, 5), q = int(r, 2, 3), k = int(r, 3, 5);
-        return n(L(`В первый день у канала ${b} подписчиков, каждый день их в ${q} раза больше. Сколько будет на ${k}-й день?`, `Арнада бірінші күні ${b} жазылушы, күн сайын ${q} есе көбейеді. ${k}-күні неше болады?`, `A channel has ${b} followers on day 1 and ${q} times more each day. How many on day ${k}?`), b * q ** (k - 1), [`b₁ = ${b}, q = ${q}`, `${b} · ${q}^${k - 1}`], [[b * q ** k, 'formula']]); },
+        return n(L(`В первый день у канала ${pl(b, 'подписчик', 'подписчика', 'подписчиков')}, каждый день их в ${q} раза больше. Сколько будет на ${k}-й день?`, `Арнада бірінші күні ${b} жазылушы, күн сайын ${q} есе көбейеді. ${k}-күні неше болады?`, `A channel has ${b} followers on day 1 and ${q} times more each day. How many on day ${k}?`), b * q ** (k - 1), [`b₁ = ${b}, q = ${q}`, `${b} · ${q}^${k - 1}`], [[b * q ** k, 'formula']]); },
       r => { const H = int(r, 2, 12) * 8;
         return n(L(`Мяч падает с ${H} м и после каждого удара подскакивает на половину прежней высоты. Какая высота после третьего удара (м)?`, `Доп ${H} м-ден түсіп, әр соққыдан кейін алдыңғы биіктіктің жартысына көтеріледі. Үшінші соққыдан кейінгі биіктік (м)?`, `A ball drops from ${H} m and rebounds to half the previous height each time. Height after the third bounce (m)?`), H / 8, [`${H} · (1/2)³`], [[H / 4, 'formula'], [H / 6, 'formula']]); }],
     sysineq: [
@@ -42,7 +42,7 @@
     system: [
       r => { let c, a, p1, q1, p2, q2;
         do { c = int(r, 2, 9) * 100; a = c + int(r, 1, 5) * 100; p1 = int(r, 1, 5); q1 = int(r, 1, 5); p2 = int(r, 1, 5); q2 = int(r, 1, 5); } while (p1 * q2 === p2 * q1);
-        return n(L(`${p1} взр. и ${q1} дет. билетов стоят ${p1 * a + q1 * c} ₸, а ${p2} взр. и ${q2} дет. — ${p2 * a + q2 * c} ₸. Цена взрослого билета?`, `${p1} ересек және ${q1} бала билеті ${p1 * a + q1 * c} ₸, ал ${p2} ересек және ${q2} бала — ${p2 * a + q2 * c} ₸. Ересек билетінің бағасы?`, `${p1} adult + ${q1} child tickets cost ${p1 * a + q1 * c} ₸ and ${p2} adult + ${q2} child cost ${p2 * a + q2 * c} ₸. Adult price?`), a, [`${p1}x + ${q1}y = ${p1 * a + q1 * c}`, `${p2}x + ${q2}y = ${p2 * a + q2 * c}`], [[c, 'read']]); }],
+        return n(L(`Взрослых билетов ${p1} и детских ${q1}: вместе ${p1 * a + q1 * c} ₸. Взрослых ${p2} и детских ${q2}: ${p2 * a + q2 * c} ₸. Цена взрослого билета?`, `${p1} ересек және ${q1} бала билеті ${p1 * a + q1 * c} ₸, ал ${p2} ересек және ${q2} бала — ${p2 * a + q2 * c} ₸. Ересек билетінің бағасы?`, `${p1} adult + ${q1} child tickets cost ${p1 * a + q1 * c} ₸ and ${p2} adult + ${q2} child cost ${p2 * a + q2 * c} ₸. Adult price?`), a, [`${p1}x + ${q1}y = ${p1 * a + q1 * c}`, `${p2}x + ${q2}y = ${p2 * a + q2 * c}`], [[c, 'read']]); }],
     rect: [
       r => { const a = int(r, 3, 12), b = int(r, 2, 10), p = int(r, 2, 9) * 100;
         return n(L(`Теплицу ${a} × ${b} м обносят бордюром по периметру, метр стоит ${p} ₸. Сколько стоит бордюр?`, `${a} × ${b} м жылыжайды периметрі бойынша жиектейді, метрі ${p} ₸. Жиек құны?`, `A ${a} × ${b} m greenhouse gets edging along the perimeter at ${p} ₸ per m. Cost?`), 2 * (a + b) * p, [`P = 2 · (${a} + ${b})`, `P · ${p}`], [[a * b * p, 'areaPerim']]); }],
