@@ -69,7 +69,7 @@
     geom(r) { const b = int(r, 1, 5), q = pick(r, [2, 3]), n = int(r, 4, 6);
       return num([`Геом. прогрессия: b₁ = ${b}, q = ${q}. Найди b${n}`, `Геометриялық прогрессия: b₁ = ${b}, q = ${q}. b${n}-ді тап`, `Geometric progression: b₁ = ${b}, q = ${q}. Find b${n}`], b * q ** (n - 1), [[b * q ** n, 'offByOne']], [`${b} · ${q}^${n - 1}`]); },
     prob(r) { const w = int(r, 2, 9), k = int(r, 2, 9);
-      return num([`В мешке ${w} белых и ${k} чёрных шаров. P(белый)?`, `Қапта ${w} ақ, ${k} қара шар бар. P(ақ)?`, `A bag has ${w} white and ${k} black balls. P(white)?`], frac(w, w + k), [[frac(w, k), 'probRatio']], [`${w} / (${w} + ${k})`]); },
+      return num([`В мешке белых шаров: ${w}, чёрных: ${k}. P(белый)?`, `Қапта ${w} ақ, ${k} қара шар бар. P(ақ)?`, `A bag has ${w} white and ${k} black balls. P(white)?`], frac(w, w + k), [[frac(w, k), 'probRatio']], [`${w} / (${w} + ${k})`]); },
     stats(r) { const m = int(r, 6, 40), d1 = int(r, 1, 5), d2 = int(r, 1, 5), set = [m - d1, m + d2, m, m - d2, m + d1].join(', ');
       return num([`Среднее чисел: ${set}`, `Сандардың арифметикалық ортасы: ${set}`, `Mean of: ${set}`], m, [[m * 5, 'noDivide']], [`${m * 5} : 5`]); },
     trig(r) { const [f, v] = pick(r, [['sin 30°', '1/2'], ['cos 60°', '1/2'], ['sin 45°', '√2/2'], ['cos 30°', '√3/2'], ['tg 45°', '1'], ['sin 90°', '1'], ['cos 90°', '0'], ['sin 60°', '√3/2']]);
@@ -111,6 +111,8 @@
     return o;
   }
 
-  const api = { G, options, frac, gcd };
+  /* Russian noun after a number: pl(21, 'шар', 'шара', 'шаров') -> '21 шар' */
+  const pl = (k, one, few, many) => { const m = Math.abs(k) % 100, d = m % 10; return `${k} ${m > 10 && m < 15 ? many : d === 1 ? one : d > 1 && d < 5 ? few : many}`; };
+  const api = { G, options, frac, gcd, pl };
   if (typeof module !== 'undefined') module.exports = api; else root.Gen = api;
 })(this);

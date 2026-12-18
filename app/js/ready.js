@@ -65,6 +65,8 @@
     const ratio = k => (m.byType[k] && m.byType[k][1] ? m.byType[k][0] / m.byType[k][1] : null), single = ratio('single');
     const hard = ['multi', 'match'].map(ratio).filter(v => v !== null);
     if (single !== null && hard.length && single - Math.min(...hard) > 0.3) out.push('c_format');
+    const high = ratio('high');
+    if (single !== null && high !== null && single - high > 0.4) out.push('c_high');
     if ((m.knownMissed || []).length >= 3) out.push('c_careless');
     if (!out.length && (m.missed || []).length) out.push('c_knowledge');
     return out;

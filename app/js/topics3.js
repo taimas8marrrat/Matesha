@@ -5,7 +5,7 @@
   const Gen = root.Gen || require('./variants.js'), { TOPICS } = root.Curriculum || require('./map.js'), Content = root.Content || require('./content.js');
   const int = (r, a, b) => a + Math.floor(r() * (b - a + 1));
   const pick = (r, l) => l[int(r, 0, l.length - 1)];
-  const L = (ru, kk, en) => [ru, kk, en];
+  const L = (ru, kk, en) => [ru, kk, en], pl = Gen.pl;
   const n = (q, a, steps, wrong = []) => ({ type: 'num', q, a: String(a), steps, wrong: wrong.filter(([v]) => String(v) !== String(a)).map(([v, k]) => [String(v), k]) });
   const sub = d => '₀₁₂₃₄₅₆₇₈₉'[d];
   const add = (id, g, s, core, need, name, rule, simple, method, use, gen, variants) => {
@@ -37,7 +37,7 @@
     { word: r => { const a = int(r, 2, 8), b = a + int(r, 4, 12);
         return n(L(`Прибыль положительна, когда (x − ${a}) / (${b} − x) > 0, x — тысяч штук (целое). Сколько таких x?`, `(x − ${a}) / (${b} − x) > 0 болғанда пайда оң, x — мың дана (бүтін). Неше x бар?`, `Profit is positive when (x − ${a}) / (${b} − x) > 0, x thousand units (integer). How many x?`), b - a - 1, [`x ∈ (${a}; ${b})`, `${b} − ${a} − 1`], [[b - a, 'read'], [b - a + 1, 'read']]); },
       rev: r => { const a = int(r, 1, 9), m = int(r, 3, 9);
-        return n(L(`У неравенства (x − ${a}) / (x − b) ≤ 0, где b > ${a}, ровно ${m} целых решений, b целое. Найди b`, `(x − ${a}) / (x − b) ≤ 0, b > ${a}: дәл ${m} бүтін шешімі бар, b бүтін. b-ны тап`, `(x − ${a}) / (x − b) ≤ 0 with b > ${a} has exactly ${m} integer solutions, b integer. Find b`), a + m, [`x ∈ [${a}; b)`, `b − ${a} = ${m}`], [[a + m - 1, 'read']]); } });
+        return n(L(`У неравенства (x − ${a}) / (x − b) ≤ 0, где b > ${a}, ровно ${pl(m, 'целое решение', 'целых решения', 'целых решений')}, b целое. Найди b`, `(x − ${a}) / (x − b) ≤ 0, b > ${a}: дәл ${m} бүтін шешімі бар, b бүтін. b-ны тап`, `(x − ${a}) / (x − b) ≤ 0 with b > ${a} has exactly ${m} integer solutions, b integer. Find b`), a + m, [`x ∈ [${a}; b)`, `b − ${a} = ${m}`], [[a + m - 1, 'read']]); } });
 
   add('logineq', 10, 'alg', 0, 'logs ineq',
     L('Логарифмические неравенства', 'Логарифмдік теңсіздіктер', 'Logarithmic inequalities'),
