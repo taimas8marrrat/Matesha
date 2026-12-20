@@ -28,6 +28,13 @@
     return a.length === b.length && a.every((x, i) => same(x, b[i]));
   }
 
+  /* with the UNT ahead, a review gap never jumps past the exam: at most half of the days left,
+     so a mastered topic is seen at least once more before the test (spacing is tuned to the retention period) */
+  const gapTo = (S, today, gap) => {
+    if (!S.goal || !S.goal.includes('ent') || !S.deadline) return gap;
+    const left = daysBetween(today, S.deadline);
+    return left > 1 ? Math.min(gap, Math.max(1, Math.floor(left / 2))) : gap;
+  };
   const rec = (S, id) => (S.topic[id] ||= { hist: [], box: 0, due: null, mastered: false, assumed: false, miss: 0 });
   const accuracy = h => (h && h.length ? Math.round(100 * h.reduce((a, b) => a + b, 0) / h.length) : null);
   /* mastery: 7 right out of the last 8 without help. Then it comes back on a growing schedule;
@@ -42,10 +49,10 @@
     t.kinds = [...new Set(t.hk.filter(k => k && k !== 'x'))];
     if (t.mastered) {
       if (t.due && t.due <= today) {
-        if (good) { t.box = Math.min(t.box + 1, INTERVALS.length - 1); t.miss = 0; t.due = addDays(today, INTERVALS[t.box]); }
+        if (good) { t.box = Math.min(t.box + 1, INTERVALS.length - 1); t.miss = 0; t.due = addDays(today, gapTo(S, today, INTERVALS[t.box])); }
         else { t.miss++; t.box = 0; t.due = addDays(today, 1); if (t.miss >= 2) { t.mastered = false; t.due = null; t.hist = [0]; t.hk = [null]; t.hd = [today]; } }
       }
-    } else if (t.hist.length === 8 && t.hist.reduce((a, b) => a + b, 0) >= 7 && (!kind || t.kinds.length >= 2) && new Set(t.hd).size >= 2) { t.mastered = true; t.at = today; t.box = 0; t.miss = 0; t.due = addDays(today, INTERVALS[0]); }
+    } else if (t.hist.length === 8 && t.hist.reduce((a, b) => a + b, 0) >= 7 && (!kind || t.kinds.length >= 2) && new Set(t.hd).size >= 2) { t.mastered = true; t.at = today; t.box = 0; t.miss = 0; t.due = addDays(today, gapTo(S, today, INTERVALS[0])); }
     return t;
   }
 
@@ -129,6 +136,12 @@
     }
     return n;
   }
+  /* growth stage of the tree and the rank name: counted from mastered topics, never from time or XP,
+     so the character only grows with knowledge that was shown on two different days */
+  const STAGES = [0, 3, 10, 22, 40];
+  const stage = mastered => STAGES.filter(n => mastered >= n).length - 1;
+  /* study days in the last 7 against the learner's own days per week: nothing is lost on a missed day */
+  const weekDays = (days, today) => Array.from({ length: 7 }, (_, i) => addDays(today, -i)).filter(d => days[d]).length;
   const rank = xp => Math.floor(Math.sqrt(Math.max(0, xp) / 50)) + 1;
   /* daily mission scaled by the time the learner chose */
   function mission(minutes, away) {
@@ -137,7 +150,7 @@
     return { review: Math.round(5 * k), learn: Math.round(8 * k), weak: Math.max(2, Math.round(3 * k)), comeback: false };
   }
 
-  const api = { mockMissed, INTERVALS, hours: Value.hours, coreSet, focus, dayStr, addDays, daysBetween, value, check, rec, accuracy, answer, known, rootGap, path, forecast, placementNext, placementLevel, streak, rank, mission };
+  const api = { mockMissed, INTERVALS, gapTo, STAGES, stage, weekDays, hours: Value.hours, coreSet, focus, dayStr, addDays, daysBetween, value, check, rec, accuracy, answer, known, rootGap, path, forecast, placementNext, placementLevel, streak, rank, mission };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
 

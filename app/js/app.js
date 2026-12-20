@@ -80,7 +80,7 @@
   };
   /* the character: a tree that grows through 5 stages with the rank, one branch per strand of knowledge the learner has mastered something in */
   function sprout() {
-    const stage = Math.min(4, Math.floor((C.rank(S.xp) - 1) / 3)), strands = Object.keys(STRANDS).filter(sid => TOPICS.some(x => x.s === sid && S.topic[x.id]?.mastered)).length;
+    const stage = C.stage(masteredCount()), strands = Object.keys(STRANDS).filter(sid => TOPICS.some(x => x.s === sid && S.topic[x.id]?.mastered)).length;
     const h = [26, 34, 42, 50, 56][stage], top = 92 - h, parts = [`<path class="ground" d="M20 92h80"/>`, `<path class="trunk" d="M60 92V${top}" stroke-width="${3 + stage * 1.5}"/>`];
     if (stage === 0) parts.push(`<ellipse class="leaf" cx="50" cy="${top - 2}" rx="11" ry="6" transform="rotate(-25 50 ${top - 2})"/>`, `<ellipse class="leaf" cx="70" cy="${top - 2}" rx="11" ry="6" transform="rotate(25 70 ${top - 2})"/>`);
     else {
@@ -118,9 +118,11 @@
     ${field(t('why'), `<input name="why" maxlength="200" value="${esc(S.why)}">`)}
     <button data-testid="save-setup">${t('save')}</button> ${S.level !== null || S.xp ? `<button type="button" data-action="cancelSetup" data-testid="cancel-setup">${t('cancel')}</button>` : ''}</form>`;
 
+  /* after 23:00 and before 5:00 the app suggests sleep: memory needs it more than one more session */
+  const late = () => { const h = new Date().getHours(); return h >= 23 || h < 5; };
   const lastDay = () => Object.keys(S.days).sort().pop();
   const away = () => (lastDay() ? C.daysBetween(lastDay(), today()) : 0);
-  const rankName = () => t('r' + Math.min(4, Math.floor((C.rank(S.xp) - 1) / 3)));
+  const rankName = () => t('r' + C.stage(masteredCount()));
   function startDaily() {
     const m = C.mission(S.minutes, away()), path = route();
     const current = path[0]?.id;
@@ -353,12 +355,13 @@
       const lastTest = S.diag.at(-1), weeklyDue = masteredCount() >= 2 && (!S.lastCheck || C.daysBetween(S.lastCheck, today()) >= 7);
       return `<section class="hero">${sprout()}<div><h1>${esc(S.name)}: ${rankName()}</h1><p>${t(msg)}</p></div></section>
         ${S.deadline < today() ? `<div data-block="tip" data-testid="deadline-past"><p>${t('deadlinePast')}</p><p>${btn('setup', t('changeDate'), '', 'data-testid="change-date"')}</p></div>` : ''}
+        ${late() ? `<div data-block="tip" data-testid="late"><p>${t('lateNight')}</p></div>` : ''}
         <div data-block="start">${btn('daily', t(away() >= 3 ? 'comeback' : 'start'), '', 'data-testid="start"')} ${btn('quick', t('quick'), '', 'data-testid="quick"')}</div>
         <section class="card status">
         ${pr ? `<p class="pace" data-pace="${pr.gap < 0 ? 'behind' : pr.gap > 0 ? 'ahead' : 'ok'}">${pace}<br><small>${t('planDone')}: ${pr.done}/${pr.total}</small><br><progress max="100" value="${pr.pct}"></progress></p>` : ''}
         <p class="goal-day">${t('todayDone')}: ${d.n} / ${Math.round(d.sec / 60)} (${S.minutes})<br><progress max="${S.minutes}" value="${Math.min(S.minutes, Math.round(d.sec / 60))}"></progress></p>
         ${path[0] ? `<p class="next-topic">${topicBtn(path[0].id)}${gain(path[0])}</p>` : ''}
-        <p class="chips"><span>🔥 ${t('streak')}: ${C.streak(S.days, today())}</span> <span>★ ${t('xp')}: ${S.xp}</span></p></section>
+        <p class="chips"><span data-testid="week-days">${t('weekDays')}: ${C.weekDays(S.days, today())} / ${S.perWeek}</span> <span data-testid="mastered-n">${t('masteredN')}: ${masteredCount()}</span></p></section>
         ${weeklyDue ? `<p>${btn('weekly', t('weekly'))}</p>` : ''}
         ${lastTest && C.daysBetween(lastTest.date, today()) >= 30 ? `<p>${btn('placement', t('retest'))}</p>` : ''}
         <p class="pair">${btn('nav', `${t('cards')} (${dueCards().length})`, 'cards', 'data-testid="cards"')} ${btn('nav', `${t('errors')} (${S.mistakes.length})`, 'errors')}</p>`;
@@ -443,9 +446,9 @@
         ${more(`<p>${t('examNote')}</p>`)}`;
     },
     progress() {
-      const s = C.stats(S, today()), r = C.rank(S.xp), w = weak().slice(0, 5), max = Math.max(1, ...s.days.map(d => d.n)), pc = v => (v === null ? '—' : v + '%');
-      return `<h1>${t('progress')}</h1><section class="hero">${sprout()}<div><h2>${esc(S.name)}: ${rankName()}, ${t('rank')} ${r}</h2><progress max="${50 * r * r - 50 * (r - 1) ** 2}" value="${S.xp - 50 * (r - 1) ** 2}"></progress></div></section>
-        ${table(['', ''], [[t('tasksN'), s.tasks], [t('acc'), pc(s.accuracy)], [t('minTotal'), s.minutes], [t('retention'), pc(s.retention)], [t('hintShare'), pc(s.hints)], [t('streak'), C.streak(S.days, today())]])}
+      const s = C.stats(S, today()), m = masteredCount(), st = C.stage(m), lo = C.STAGES[st], hi = C.STAGES[st + 1], w = weak().slice(0, 5), max = Math.max(1, ...s.days.map(d => d.n)), pc = v => (v === null ? '—' : v + '%');
+      return `<h1>${t('progress')}</h1><section class="hero">${sprout()}<div><h2>${esc(S.name)}: ${rankName()}</h2><p><small>${t('masteredN')}: ${m}${hi ? ` · ${t('nextStage')}: ${hi - m}` : ''}</small></p>${hi ? `<progress max="${hi - lo}" value="${m - lo}"></progress>` : ''}</div></section>
+        ${table(['', ''], [[t('tasksN'), s.tasks], [t('acc'), pc(s.accuracy)], [t('minTotal'), s.minutes], [t('retention'), pc(s.retention)], [t('hintShare'), pc(s.hints)], [t('weekDays'), `${C.weekDays(S.days, today())} / ${S.perWeek}`]])}
         <h2>${t('last14')}</h2><div class="chart" role="img" aria-label="${t('last14')}">${s.days.map(d => `<div class="bar" title="${d.date}: ${d.n} ${t('tasksN')}, ${t('acc')} ${d.n ? Math.round(100 * d.ok / d.n) + '%' : '—'}"><span class="n">${d.n || ''}</span><span class="col" style="height:${Math.round(100 * d.n / max)}%"><span class="ok" style="height:${d.n ? Math.round(100 * d.ok / d.n) : 0}%"></span></span><span class="d">${d.date.slice(8)}</span></div>`).join('')}</div><p class="legend"><small><span class="sw all"></span> ${t('tasksN')} <span class="sw ok"></span> ${t('right').replace('!', '')}</small></p>
         <h2>${t('byStrand')}</h2>${Object.entries(STRANDS).map(([id, name]) => { const all = TOPICS.filter(x => x.s === id), n = all.filter(x => S.topic[x.id]?.mastered).length; return `<p>${tx(name)}: ${n}/${all.length}<br><progress max="${all.length}" value="${n}"></progress></p>`; }).join('')}
         <h2>${t('weak')}</h2><ul>${w.length ? w.map(id => `<li>${topicBtn(id)} ${C.accuracy(S.topic[id].hist)}%</li>`).join('') : `<li>${t('none')}</li>`}</ul>
