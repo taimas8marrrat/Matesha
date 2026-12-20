@@ -186,12 +186,21 @@
     savePlan();
   }
 
+  /* faded worked example in a new topic: the lesson shows a full example, then the first task comes with all steps
+     but the last, the next with the first half, then none. A step fades only after a right answer without help.
+     A task solved with shown steps counts as helped, so it does not count toward mastery */
+  const scaf = it => {
+    if (!run || run.lesson !== it.id || ['placement', 'exam', 'prove'].includes(run.kind) || C.known(S, it.id) || !it.steps || it.steps.length < 2) return 0;
+    const lvl = run.fade || 1, n = it.steps.length;
+    return lvl === 1 ? n - 1 : lvl === 2 ? Math.floor(n / 2) : 0;
+  };
   function submit(input) {
     if (typeof input === 'string') { input = input.trim(); if (!input) return; }
     const it = run.items[run.i];
     if (run.done) return;
     if (run.kind === 'exam') { it.sec = (it.sec || 0) + (Date.now() - run.at) / 1000; run.answers[run.i] = input; return advance(); }
-    const ok = input !== null && C.check(it, input);
+    const ok = input !== null && C.check(it, input), helped = run.hint > 0;
+    if (run.kind !== 'placement' && scaf(it)) { run.hint = Math.max(run.hint, 1); if (ok && !helped) run.fade = (run.fade || 1) + 1; }
     run.done = { ok, input, conf: input !== null ? run.conf : null };
     if (ok) run.ok++;
     if (run.kind !== 'placement') C.log(S, today(), ok, (Date.now() - run.at) / 1000, run.hint > 0);
@@ -267,9 +276,10 @@
     const keys = it.type === 'num' && !a ? `<div data-block="keys" aria-label="${t('keysH')}">${[['−', 'minus'], ['/', 'frac'], [',', 'comma'], [';', 'semi']].map(([k, n]) => btn('key', k, k, `data-testid="key-${n}"`)).join('')}</div>` : '';
     const input = a && it.options ? `<p data-testid="yours">${t('yours')}: ${a.input === null ? '—' : optionLabel(a.input)}</p>` : it.options ? it.options.map((o, i) => btn('pick', optionLabel(o), i, `data-testid="option" ${a ? 'disabled' : ''}`)).join(' ')
       : `<form data-form="answer"><input name="v" maxlength="40" autocomplete="off" inputmode="text" required aria-label="${t('yours')}" ${a ? `disabled value="${esc(a.input)}"` : ''} data-testid="answer">${a ? '' : `<button>${t('check')}</button>`}</form>${keys}`;
+    const sc = a ? 0 : scaf(it), shownSteps = sc ? `<div data-block="scaffold" data-testid="scaffold"><p><small>${t('scafH')}</small></p><ol>${it.steps.slice(0, sc).map(v => `<li>${fmt(tx(v))}</li>`).join('')}<li>…</li></ol></div>` : '';
     const hints = a ? '' : [run.hint >= 1 ? `<p>${fmt(tx(x.rule))}</p><p>${esc(lib(x.id))}</p>` : '', run.hint >= 2 && it.steps[0] ? `<p>${fmt(tx(it.steps[0]))}</p>` : ''].join('');
     return `${head}${intro}${silent ? '' : `<p><small>${tx(x.name)}${it.kind ? ` · ${t('k_' + it.kind)}` : ''}</small></p>`}<p data-testid="question">${fmt(tx(it.q))}</p>${figure(it)}
-      ${a || silent || it.kind === 'check' ? '' : `<div data-block="conf" role="group" aria-label="${t('confQ')}"><small>${t('confQ')}</small> ${['sure', 'unsure'].map(c => btn('conf', t('conf_' + c), c, `data-testid="conf-${c}" aria-pressed="${run.conf === c}"`)).join(' ')}</div>`}
+      ${shownSteps}${a || silent || it.kind === 'check' ? '' : `<div data-block="conf" role="group" aria-label="${t('confQ')}"><small>${t('confQ')}</small> ${['sure', 'unsure'].map(c => btn('conf', t('conf_' + c), c, `data-testid="conf-${c}" aria-pressed="${run.conf === c}"`)).join(' ')}</div>`}
       <div data-block="answer" role="group" data-count="${it.options ? it.options.length : 0}">${input}</div>${hints}
       ${a ? `<div data-block="result" data-ok="${a.ok}"><p role="status" data-testid="result"><strong>${t('resultH')}: ${a.ok ? t('right') : (it.kind === 'check' ? t('wrongShort') : `${t('wrong')} ${optionLabel(it.a)}`)}</strong>${it.kind === 'check' ? `<br>${t(it.a === 'yes' ? 'checkYes' : 'checkNo')}` : ''}${a.conf === 'sure' && !a.ok ? `<br><span data-testid="conf-note">${t('confWrong')}</span>` : a.conf === 'unsure' && a.ok ? `<br><span data-testid="conf-note">${t('confLucky')}</span>` : ''}</p></div>
         <div data-block="next">${btn('advance', t('next'), '', 'data-testid="next"')}</div>
