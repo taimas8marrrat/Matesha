@@ -236,6 +236,12 @@ figure[data-testid=figure] svg { max-width: 100%; height: auto; }
 [data-block=secondary] { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 28px; }
 [data-block=secondary] button { margin: 0; background: transparent; }
 [data-block=secondary] button:only-of-type { grid-column: 1 / -1; }
+/* confidence before checking: optional, compact; the chosen one gets a check mark, not only a colour */
+[data-block=conf] { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; color: var(--muted); }
+[data-block=conf] small { flex: 1 0 100%; }
+[data-block=conf] button { flex: 1; margin: 0; padding: 8px 10px; min-height: 40px; background: transparent; border: 1px solid var(--line); }
+[data-block=conf] button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--fg, inherit); font-weight: 600; }
+[data-block=conf] button[aria-pressed=true]::before { content: "✓ "; }
 [data-block=result] { padding: 14px 16px 14px 56px; border-radius: var(--radius); position: relative; font-size: 1.1rem; background: var(--surface-2); }
 [data-block=result] p { margin: 0; }
 [data-block=result]::before { position: absolute; left: 14px; top: 12px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 1.1rem; }

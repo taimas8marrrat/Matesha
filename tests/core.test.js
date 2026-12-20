@@ -340,3 +340,10 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
   assert(topics >= 20, 'traps for ' + topics + ' topics');
   console.log('OK traps:', n, 'tasks over', topics, 'topics');
 }
+{ // stages come from mastered topics; review gaps never jump past the UNT; week days count, nothing is lost
+  assert.strictEqual(C.stage(0), 0); assert.strictEqual(C.stage(3), 1); assert.strictEqual(C.stage(39), 3); assert.strictEqual(C.stage(73), 4);
+  assert.strictEqual(C.gapTo({ goal: ['ent'], deadline: '2027-01-10' }, '2027-01-01', 16), 4);
+  assert.strictEqual(C.gapTo({ goal: ['gaps'], deadline: '2027-01-10' }, '2027-01-01', 16), 16);
+  assert.strictEqual(C.gapTo({ goal: ['ent'], deadline: '2027-06-10' }, '2027-01-01', 16), 16);
+  assert.strictEqual(C.weekDays({ '2027-01-07': true, '2027-01-05': true, '2026-12-30': true }, '2027-01-07'), 2);
+  console.log('OK stage, exam-aware spacing, week days'); }

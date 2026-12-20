@@ -8,7 +8,7 @@
 
   const fresh = () => ({ app: 'matesha', v: 1, helped: false, ui: null, ready: false, name: '', grade: 9, goal: ['gaps'], deadline: C.addDays(C.dayStr(), 180), minutes: 30, perWeek: 5, why: '',
     level: null, topic: {}, days: {}, xp: 0, fixed: 0, mistakes: [], bosses: {}, notes: {}, links: [], history: [],
-    target: 35, alarmAt: '19:00', log: {}, review: { n: 0, ok: 0 }, errKinds: {}, cards: {}, exams: [], diag: [], plan: null, lastCheck: null, count: {}, selfErr: {} });
+    target: 35, alarmAt: '19:00', log: {}, review: { n: 0, ok: 0 }, errKinds: {}, cards: {}, exams: [], diag: [], plan: null, lastCheck: null, count: {}, selfErr: {}, calib: { sure: { n: 0, ok: 0 }, unsure: { n: 0, ok: 0 } } });
   const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const valid = o => isObj(o) && o.app === 'matesha' && o.v === 1 && [null, ...LANGS].includes(o.ui) && Number.isFinite(o.grade) && Array.isArray(o.goal) && Number.isFinite(o.minutes) && o.minutes >= 5 && o.minutes <= 600 && Number.isFinite(Date.parse(o.deadline)) && [3, 5, 7].includes(o.perWeek)
     && Number.isFinite(o.xp) && isObj(o.topic) && Object.values(o.topic).every(t => isObj(t) && Array.isArray(t.hist)) && isObj(o.days) && isObj(o.bosses) && isObj(o.notes)
@@ -28,6 +28,8 @@
     if (Array.isArray(r.links)) r.links = r.links.filter(u => typeof u === 'string' && /^https?:\/\//i.test(u) && u.length < 500);
     /* numbers that reach the page unescaped must be numbers, also in an imported file */
     r.target = Number.isFinite(+r.target) ? Math.min(50, Math.max(5, Math.round(+r.target))) : 35; r.fixed = Number.isFinite(+r.fixed) ? Math.max(0, Math.round(+r.fixed)) : 0;
+    const cc = x => ({ n: Math.max(0, Math.round(+x?.n || 0)), ok: Math.max(0, Math.round(+x?.ok || 0)) });
+    r.calib = { sure: cc(r.calib?.sure), unsure: cc(r.calib?.unsure) };
     if (typeof r.name !== 'string') r.name = ''; if (typeof r.why !== 'string') r.why = '';
     return r;
   };
@@ -80,7 +82,7 @@
   };
   /* the character: a tree that grows through 5 stages with the rank, one branch per strand of knowledge the learner has mastered something in */
   function sprout() {
-    const stage = Math.min(4, Math.floor((C.rank(S.xp) - 1) / 3)), strands = Object.keys(STRANDS).filter(sid => TOPICS.some(x => x.s === sid && S.topic[x.id]?.mastered)).length;
+    const stage = C.stage(masteredCount()), strands = Object.keys(STRANDS).filter(sid => TOPICS.some(x => x.s === sid && S.topic[x.id]?.mastered)).length;
     const h = [26, 34, 42, 50, 56][stage], top = 92 - h, parts = [`<path class="ground" d="M20 92h80"/>`, `<path class="trunk" d="M60 92V${top}" stroke-width="${3 + stage * 1.5}"/>`];
     if (stage === 0) parts.push(`<ellipse class="leaf" cx="50" cy="${top - 2}" rx="11" ry="6" transform="rotate(-25 50 ${top - 2})"/>`, `<ellipse class="leaf" cx="70" cy="${top - 2}" rx="11" ry="6" transform="rotate(25 70 ${top - 2})"/>`);
     else {
@@ -118,9 +120,11 @@
     ${field(t('why'), `<input name="why" maxlength="200" value="${esc(S.why)}">`)}
     <button data-testid="save-setup">${t('save')}</button> ${S.level !== null || S.xp ? `<button type="button" data-action="cancelSetup" data-testid="cancel-setup">${t('cancel')}</button>` : ''}</form>`;
 
+  /* after 23:00 and before 5:00 the app suggests sleep: memory needs it more than one more session */
+  const late = () => { const h = new Date().getHours(); return h >= 23 || h < 5; };
   const lastDay = () => Object.keys(S.days).sort().pop();
   const away = () => (lastDay() ? C.daysBetween(lastDay(), today()) : 0);
-  const rankName = () => t('r' + Math.min(4, Math.floor((C.rank(S.xp) - 1) / 3)));
+  const rankName = () => t('r' + C.stage(masteredCount()));
   function startDaily() {
     const m = C.mission(S.minutes, away()), path = route();
     const current = path[0]?.id;
@@ -188,7 +192,7 @@
     if (run.done) return;
     if (run.kind === 'exam') { it.sec = (it.sec || 0) + (Date.now() - run.at) / 1000; run.answers[run.i] = input; return advance(); }
     const ok = input !== null && C.check(it, input);
-    run.done = { ok, input };
+    run.done = { ok, input, conf: input !== null ? run.conf : null };
     if (ok) run.ok++;
     if (run.kind !== 'placement') C.log(S, today(), ok, (Date.now() - run.at) / 1000, run.hint > 0);
     if (run.kind === 'placement') { (run.seen[it.id] ||= []).push(ok); const r = (run.results[it.grade] ||= { ok: 0, n: 0 }); r.n++; if (ok) r.ok++; return advance(); }
@@ -198,12 +202,16 @@
     if (!ok && input !== null) { const w = it.wrong.find(([v]) => C.check({ ...it, a: v }, input)); if (w && I18N.has('e_' + w[1])) S.errKinds[w[1]] = (S.errKinds[w[1]] || 0) + 1; }
     const r = C.answer(S, it.id, ok, run.hint > 0, today(), it.kind);
     if (!ok) { r.assumed = false; if (!S.mistakes.includes(it.id)) S.mistakes.push(it.id); }
+    /* metacognition: confidence is compared with the result. A confident error is the most useful one to fix,
+       so it goes to the front of the notebook and comes up first in the next session */
+    const cf = run.done.conf;
+    if (cf) { S.calib[cf].n++; if (ok) S.calib[cf].ok++; if (cf === 'sure' && !ok) S.mistakes = [it.id, ...S.mistakes.filter(x => x !== it.id)]; }
     else if (!run.hint) { if (it.fix) S.fixed++; if (S.mistakes.includes(it.id)) S.mistakes = S.mistakes.filter(x => x !== it.id); S.xp += 5; }
     else S.xp += 2;
     save(); render();
   }
   function advance() {
-    run.done = null; run.hint = 0; run.step = 0; run.tag = null; run.i++; run.at = Date.now();
+    run.done = null; run.hint = 0; run.step = 0; run.tag = null; run.conf = null; run.i++; run.at = Date.now();
     if (run.i < run.items.length) return render();
     if (run.kind === 'placement') {
       const next = C.placementNext(run.results, run.start, GRADES);
@@ -261,8 +269,9 @@
       : `<form data-form="answer"><input name="v" maxlength="40" autocomplete="off" inputmode="text" required aria-label="${t('yours')}" ${a ? `disabled value="${esc(a.input)}"` : ''} data-testid="answer">${a ? '' : `<button>${t('check')}</button>`}</form>${keys}`;
     const hints = a ? '' : [run.hint >= 1 ? `<p>${fmt(tx(x.rule))}</p><p>${esc(lib(x.id))}</p>` : '', run.hint >= 2 && it.steps[0] ? `<p>${fmt(tx(it.steps[0]))}</p>` : ''].join('');
     return `${head}${intro}${silent ? '' : `<p><small>${tx(x.name)}${it.kind ? ` · ${t('k_' + it.kind)}` : ''}</small></p>`}<p data-testid="question">${fmt(tx(it.q))}</p>${figure(it)}
+      ${a || silent || it.kind === 'check' ? '' : `<div data-block="conf" role="group" aria-label="${t('confQ')}"><small>${t('confQ')}</small> ${['sure', 'unsure'].map(c => btn('conf', t('conf_' + c), c, `data-testid="conf-${c}" aria-pressed="${run.conf === c}"`)).join(' ')}</div>`}
       <div data-block="answer" role="group" data-count="${it.options ? it.options.length : 0}">${input}</div>${hints}
-      ${a ? `<div data-block="result" data-ok="${a.ok}"><p role="status" data-testid="result"><strong>${t('resultH')}: ${a.ok ? t('right') : (it.kind === 'check' ? t('wrongShort') : `${t('wrong')} ${optionLabel(it.a)}`)}</strong>${it.kind === 'check' ? `<br>${t(it.a === 'yes' ? 'checkYes' : 'checkNo')}` : ''}</p></div>
+      ${a ? `<div data-block="result" data-ok="${a.ok}"><p role="status" data-testid="result"><strong>${t('resultH')}: ${a.ok ? t('right') : (it.kind === 'check' ? t('wrongShort') : `${t('wrong')} ${optionLabel(it.a)}`)}</strong>${it.kind === 'check' ? `<br>${t(it.a === 'yes' ? 'checkYes' : 'checkNo')}` : ''}${a.conf === 'sure' && !a.ok ? `<br><span data-testid="conf-note">${t('confWrong')}</span>` : a.conf === 'unsure' && a.ok ? `<br><span data-testid="conf-note">${t('confLucky')}</span>` : ''}</p></div>
         <div data-block="next">${btn('advance', t('next'), '', 'data-testid="next"')}</div>
         <div data-block="review">${a.ok ? solution(it) : review(it, x, a)}</div>`
       : `<div data-block="secondary">${silent ? '' : btn('hint', t('hint'))} ${btn('skip', t('dunno'), '', 'data-testid="skip"')}</div>`}
@@ -336,6 +345,13 @@
     const dd = [3, 5, 7], mm = [...new Set([15, 30, 45, 60, 90, S.minutes])].sort((a, b) => a - b);
     return `<h2>${t('whatH')}</h2><p><small>${t(ent ? 'whatTipE' : 'whatTip')}</small></p>${table([t('minPerDay'), ...dd.map(d => `${d} ${t('dpw')}`)], mm.map(m => [m === S.minutes ? `<strong>${m}</strong>` : m, ...dd.map(d => (m === S.minutes && d === S.perWeek ? `<strong>${cell(m, d)}</strong>` : cell(m, d)))]))}`;
   }
+  /* how well confidence matches results: "sure" should be right far more often than "unsure" */
+  const calibBlock = () => {
+    const c = S.calib, pc = x => (x.n ? Math.round(100 * x.ok / x.n) + '%' : '—');
+    if (c.sure.n + c.unsure.n < 5) return '';
+    const over = c.sure.n >= 5 && c.sure.ok / c.sure.n < 0.8, under = c.unsure.n >= 5 && c.unsure.ok / c.unsure.n > 0.8;
+    return `<h2>${t('calibT')}</h2><p data-testid="calib">${t('conf_sure')}: ${t('rightW')} ${pc(c.sure)} (${c.sure.n})<br>${t('conf_unsure')}: ${t('rightW')} ${pc(c.unsure)} (${c.unsure.n})</p>${over ? `<p><small>${t('calibOver')}</small></p>` : under ? `<p><small>${t('calibUnder')}</small></p>` : ''}`;
+  };
   const Views = {
     /* a map of the whole app: what each tab is for, where the mock exam is, how a topic gets mastered */
     help() {
@@ -353,12 +369,13 @@
       const lastTest = S.diag.at(-1), weeklyDue = masteredCount() >= 2 && (!S.lastCheck || C.daysBetween(S.lastCheck, today()) >= 7);
       return `<section class="hero">${sprout()}<div><h1>${esc(S.name)}: ${rankName()}</h1><p>${t(msg)}</p></div></section>
         ${S.deadline < today() ? `<div data-block="tip" data-testid="deadline-past"><p>${t('deadlinePast')}</p><p>${btn('setup', t('changeDate'), '', 'data-testid="change-date"')}</p></div>` : ''}
+        ${late() ? `<div data-block="tip" data-testid="late"><p>${t('lateNight')}</p></div>` : ''}
         <div data-block="start">${btn('daily', t(away() >= 3 ? 'comeback' : 'start'), '', 'data-testid="start"')} ${btn('quick', t('quick'), '', 'data-testid="quick"')}</div>
         <section class="card status">
         ${pr ? `<p class="pace" data-pace="${pr.gap < 0 ? 'behind' : pr.gap > 0 ? 'ahead' : 'ok'}">${pace}<br><small>${t('planDone')}: ${pr.done}/${pr.total}</small><br><progress max="100" value="${pr.pct}"></progress></p>` : ''}
         <p class="goal-day">${t('todayDone')}: ${d.n} / ${Math.round(d.sec / 60)} (${S.minutes})<br><progress max="${S.minutes}" value="${Math.min(S.minutes, Math.round(d.sec / 60))}"></progress></p>
         ${path[0] ? `<p class="next-topic">${topicBtn(path[0].id)}${gain(path[0])}</p>` : ''}
-        <p class="chips"><span>🔥 ${t('streak')}: ${C.streak(S.days, today())}</span> <span>★ ${t('xp')}: ${S.xp}</span></p></section>
+        <p class="chips"><span data-testid="week-days">${t('weekDays')}: ${C.weekDays(S.days, today())} / ${S.perWeek}</span> <span data-testid="mastered-n">${t('masteredN')}: ${masteredCount()}</span></p></section>
         ${weeklyDue ? `<p>${btn('weekly', t('weekly'))}</p>` : ''}
         ${lastTest && C.daysBetween(lastTest.date, today()) >= 30 ? `<p>${btn('placement', t('retest'))}</p>` : ''}
         <p class="pair">${btn('nav', `${t('cards')} (${dueCards().length})`, 'cards', 'data-testid="cards"')} ${btn('nav', `${t('errors')} (${S.mistakes.length})`, 'errors')}</p>`;
@@ -443,10 +460,10 @@
         ${more(`<p>${t('examNote')}</p>`)}`;
     },
     progress() {
-      const s = C.stats(S, today()), r = C.rank(S.xp), w = weak().slice(0, 5), max = Math.max(1, ...s.days.map(d => d.n)), pc = v => (v === null ? '—' : v + '%');
-      return `<h1>${t('progress')}</h1><section class="hero">${sprout()}<div><h2>${esc(S.name)}: ${rankName()}, ${t('rank')} ${r}</h2><progress max="${50 * r * r - 50 * (r - 1) ** 2}" value="${S.xp - 50 * (r - 1) ** 2}"></progress></div></section>
-        ${table(['', ''], [[t('tasksN'), s.tasks], [t('acc'), pc(s.accuracy)], [t('minTotal'), s.minutes], [t('retention'), pc(s.retention)], [t('hintShare'), pc(s.hints)], [t('streak'), C.streak(S.days, today())]])}
-        <h2>${t('last14')}</h2><div class="chart" role="img" aria-label="${t('last14')}">${s.days.map(d => `<div class="bar" title="${d.date}: ${d.n} ${t('tasksN')}, ${t('acc')} ${d.n ? Math.round(100 * d.ok / d.n) + '%' : '—'}"><span class="n">${d.n || ''}</span><span class="col" style="height:${Math.round(100 * d.n / max)}%"><span class="ok" style="height:${d.n ? Math.round(100 * d.ok / d.n) : 0}%"></span></span><span class="d">${d.date.slice(8)}</span></div>`).join('')}</div><p class="legend"><small><span class="sw all"></span> ${t('tasksN')} <span class="sw ok"></span> ${t('right').replace('!', '')}</small></p>
+      const s = C.stats(S, today()), m = masteredCount(), st = C.stage(m), lo = C.STAGES[st], hi = C.STAGES[st + 1], w = weak().slice(0, 5), max = Math.max(1, ...s.days.map(d => d.n)), pc = v => (v === null ? '—' : v + '%');
+      return `<h1>${t('progress')}</h1><section class="hero">${sprout()}<div><h2>${esc(S.name)}: ${rankName()}</h2><p><small>${t('masteredN')}: ${m}${hi ? ` · ${t('nextStage')}: ${hi - m}` : ''}</small></p>${hi ? `<progress max="${hi - lo}" value="${m - lo}"></progress>` : ''}</div></section>
+        ${table(['', ''], [[t('tasksN'), s.tasks], [t('acc'), pc(s.accuracy)], [t('minTotal'), s.minutes], [t('retention'), pc(s.retention)], [t('hintShare'), pc(s.hints)], [t('weekDays'), `${C.weekDays(S.days, today())} / ${S.perWeek}`]])}
+        ${calibBlock()}<h2>${t('last14')}</h2><div class="chart" role="img" aria-label="${t('last14')}">${s.days.map(d => `<div class="bar" title="${d.date}: ${d.n} ${t('tasksN')}, ${t('acc')} ${d.n ? Math.round(100 * d.ok / d.n) + '%' : '—'}"><span class="n">${d.n || ''}</span><span class="col" style="height:${Math.round(100 * d.n / max)}%"><span class="ok" style="height:${d.n ? Math.round(100 * d.ok / d.n) : 0}%"></span></span><span class="d">${d.date.slice(8)}</span></div>`).join('')}</div><p class="legend"><small><span class="sw all"></span> ${t('tasksN')} <span class="sw ok"></span> ${t('right').replace('!', '')}</small></p>
         <h2>${t('byStrand')}</h2>${Object.entries(STRANDS).map(([id, name]) => { const all = TOPICS.filter(x => x.s === id), n = all.filter(x => S.topic[x.id]?.mastered).length; return `<p>${tx(name)}: ${n}/${all.length}<br><progress max="${all.length}" value="${n}"></progress></p>`; }).join('')}
         <h2>${t('weak')}</h2><ul>${w.length ? w.map(id => `<li>${topicBtn(id)} ${C.accuracy(S.topic[id].hist)}%</li>`).join('') : `<li>${t('none')}</li>`}</ul>
         <h2>${t('levels')}</h2><ul>${S.diag.map(d => `<li>${esc(d.date)}: ${d.level ? Number(d.level) : t('below')}</li>`).join('') || `<li>${t('none')}</li>`}</ul>
@@ -499,7 +516,7 @@
     lang: a => { S.ui = a; save(); render(); }, nav: a => go(a), daily: startDaily, placement: startPlacement, setup: () => { S.ready = false; render(); }, cancelSetup: () => { S.ready = true; render(); },
     quick: startQuick,
     later: () => { const [it] = run.items.splice(run.i, 1); it.sec = (it.sec || 0) + (Date.now() - run.at) / 1000; run.items.push(it); run.at = Date.now(); render(); },
-    pick: a => { if (Date.now() - run.at > 350) submit(run.items[run.i].options[+a]); }, skip: () => { if (Date.now() - run.at > 350) submit(null); }, advance, hint: () => { run.hint++; render(); },
+    pick: a => { if (Date.now() - run.at > 350) submit(run.items[run.i].options[+a]); }, skip: () => { if (Date.now() - run.at > 350) submit(null); }, advance, hint: () => { run.hint++; render(); }, conf: c => { if (run && !run.done && ['sure', 'unsure'].includes(c)) { run.conf = run.conf === c ? null : c; render(); } },
     grade: a => go('lib', { g: +a }), examples: a => { view.seed = +a; render(); }, flip: () => { view.open = true; render(); },
     card: a => { const id = dueCards()[0], box = a === '1' ? Math.min((S.cards[id]?.box ?? -1) + 1, 4) : 0; S.cards[id] = { box, due: a === '1' ? C.addDays(today(), C.INTERVALS[box]) : C.addDays(today(), 1) }; save(); go('cards'); },
     traps: () => { const ids = trapIds(), list = ids.length ? ids : TOPICS.filter(x => playable(x.id) && window.Traps.can(x.id, hasErr)).map(x => x.id).slice(0, 10), items = [];
