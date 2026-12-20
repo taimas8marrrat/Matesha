@@ -240,7 +240,7 @@
       const bad = weak()[0], gap = bad && C.rootGap(S, TOPICS, bad);
       return `<h1>${t('score')}: ${run.pct}% (${run.ok}/${run.items.length})</h1>
         ${run.kind === 'exam' ? `<p>${t('points')}: ${run.score}/${run.max}${run.exam === 'prof' ? ` · ${t('goalScore')}: ${S.target}` : ''}</p>` : ''}
-        ${run.kind === 'exam' ? tactics() : ''}${gap ? `<p>${t('rootGap')} ${btn('topic', tx(topic(gap).name), gap)}</p>` : ''}${btn('nav', t('finish'), run.kind === 'exam' ? 'exam' : 'today', 'data-testid="done"')}`;
+        ${run.kind === 'exam' ? tactics() : ''}${gap ? `<p>${t('rootGap')} ${btn('topic', tx(topic(gap).name), gap)}</p>` : ''}${run.kind === 'daily' && S.days[today()] ? `<p data-testid="day-done">${t('dayCounted')}</p>` : ''}${!['exam', 'placement'].includes(run.kind) && run.ok < run.items.length && S.mistakes.length ? `<p>${btn('fix', t('fixAll'), '', 'data-testid="fix-now"')}</p>` : ''}${btn('nav', t('finish'), run.kind === 'exam' ? 'exam' : 'today', 'data-testid="done"')}`;
     }
     const it = run.items[run.i], x = topic(it.id), a = run.done, silent = ['placement', 'exam', 'prove'].includes(run.kind);
     const head = `<p>${run.i + 1} / ${run.items.length} ${run.kind === 'exam' ? `<span id="clock">${clock()}</span>` : ''}</p>${run.kind === 'exam' && run.i < run.items.length - 1 ? `<p>${btn('later', t('later'), '', 'data-testid="later"')}</p>` : ''}<progress max="${run.items.length}" value="${run.i}"></progress>${run.items[run.i].level === 'high' ? `<p data-testid="level-high"><small>${t('lvlHigh')}</small></p>` : ''}`;
@@ -396,7 +396,7 @@
       const p = C.plan(S, route(), today()), f = C.forecast(S, route(), today());
       const hidden = focused().hidden;
       const ent = S.goal.includes('ent'), known = knownIds(), now = Value.score(known), then = Value.score([...known, ...p.weeks.flatMap(w => w.ids)]), need = ent && Value.toTarget(fullRoute(), known, S.target);
-      const value = ent ? `<h2>${t('valueH')}</h2><p data-testid="value">${t('covNow')}: ${now.profile}/50 · ${t('lit')}: ${now.literacy}/10<br>${t('covPlan')}: ${then.profile}/50 · ${t('lit')}: ${then.literacy}/10<br>${t('forTarget')} ${S.target}: ${need.topics} ${t('topicsN')}, ~${need.hours} ${t('hrs')}${need.reachable ? '' : ` (${t('notReach')})`}</p><p><small>${t('covNote')}</small></p>` : '';
+      const value = ent ? `<h2>${t('valueH')}</h2><p data-testid="value">${t('covNow')}: ${now.profile}/50<br>${t('lit')}: ${now.literacy}/10<br>${t('covPlan')}: ${then.profile}/50<br>${t('lit')}: ${then.literacy}/10<br>${t('forTarget')} ${S.target}: ${need.topics} ${t('topicsN')}, ~${need.hours} ${t('hrs')}${need.reachable ? '' : ` (${t('notReach')})`}</p><p><small>${t('covNote')}</small></p>` : '';
       return `<h1>${t('planTab')}</h1><p>${t('deadline')}: ${S.deadline} · ${S.minutes} × ${S.perWeek}</p>
         <p>${t('fNeed')}: ${f.need} · ${t('fHave')}: ${f.have}${p.left.length && f.minutesNeeded ? `<br>${t('fMore')} ${f.minutesNeeded}` : ''}</p>${f.days < 21 && f.need > f.have * 2 ? `<p><strong>${t('deadlineTight')}</strong></p>` : ''}<p><small>${t('fNote')}</small></p>${paceNote(route())}${mockNote()}${value}
         ${whatIf()}
