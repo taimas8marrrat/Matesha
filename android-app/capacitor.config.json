@@ -2,5 +2,13 @@
   "appId": "kz.matesha.app",
   "appName": "Matesha",
   "webDir": "www",
-  "android": { "backgroundColor": "#f6f7fb" }
+  "android": {
+    "backgroundColor": "#f6f7fb"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon",
+      "iconColor": "#3b5bdb"
+    }
+  }
 }
