@@ -191,6 +191,38 @@
       return { q: L3(`За ${Gen.pl(a1, 'тетрадь', 'тетради', 'тетрадей')} и ${Gen.pl(b1, 'ручку', 'ручки', 'ручек')} заплатили ${X} ₸, а за ${Gen.pl(a2, 'тетрадь', 'тетради', 'тетрадей')} и ${Gen.pl(b2, 'ручку', 'ручки', 'ручек')} — ${Y} ₸. Сколько стоит одна ручка (₸)?`, `${a1} дәптер мен ${b1} қаламға ${X} ₸, ал ${a2} дәптер мен ${b2} қаламға ${Y} ₸ төленді. Бір қалам неше теңге?`, `${a1} notebooks and ${b1} pens cost ${X} ₸, ${a2} notebooks and ${b2} pens cost ${Y} ₸. How much is one pen (₸)?`),
         a: q, wrong: [[p, 'otherVar']], steps: [`${a1}x + ${b1}y = ${X}`, `${a2}x + ${b2}y = ${Y}`, `x = ${p}, y = ${q}`] }; }
   });
+  /* more high-level kinds (2026-12-20): progressions, inequalities, tangent, volume, vectors, exponent */
+  const sg = n => (n < 0 ? `− ${-n}` : `+ ${n}`);
+  Object.assign(HARD, {
+    arith(r) { let a1, d; do { a1 = int(r, -9, 12); d = int(r, -4, 5); } while (!d); const a3 = a1 + 2 * d, a7 = a1 + 6 * d, S = 5 * (2 * a1 + 9 * d);
+      return { q: L3(`В арифметической прогрессии a₃ = ${a3}, a₇ = ${a7}. Найди сумму первых десяти членов`, `Арифметикалық прогрессияда a₃ = ${a3}, a₇ = ${a7}. Алғашқы он мүшенің қосындысын тап`, `In an arithmetic progression a₃ = ${a3}, a₇ = ${a7}. Find the sum of the first ten terms`),
+        a: S, wrong: [[5 * (2 * a1 + 10 * d), 'formula'], [10 * a7, 'formula']], steps: [`4d = a₇ − a₃ = ${4 * d}, d = ${d}`, `a₁ = ${a1}`, `S₁₀ = (2a₁ + 9d)·10/2 = ${S}`] }; },
+    geom(r) { const q = [2, 3, -2][int(r, 0, 2)], b1 = int(r, 1, 5), b2 = b1 * q, b4 = b1 * q ** 3, S = b1 * (q ** 4 - 1) / (q - 1);
+      return { q: L3(`В геометрической прогрессии b₂ = ${b2}, b₄ = ${b4}, q ${q > 0 ? '> 0' : '< 0'}. Найди сумму первых четырёх членов`, `Геометриялық прогрессияда b₂ = ${b2}, b₄ = ${b4}, q ${q > 0 ? '> 0' : '< 0'}. Алғашқы төрт мүшенің қосындысын тап`, `In a geometric progression b₂ = ${b2}, b₄ = ${b4}, q ${q > 0 ? '> 0' : '< 0'}. Find the sum of the first four terms`),
+        a: S, wrong: [[b1 * (Math.abs(q) ** 4 - 1) / (Math.abs(q) - 1) === S ? -S : b1 * (Math.abs(q) ** 4 - 1) / (Math.abs(q) - 1), 'sign'], [b1 * q ** 4, 'formula']], steps: [`q² = b₄ : b₂ = ${q * q}, q = ${q}`, `b₁ = ${b1}`, `S₄ = b₁(q⁴ − 1)/(q − 1) = ${S}`] }; },
+    quadineq(r) { let x1, x2; do { x1 = int(r, -6, 4); x2 = int(r, -3, 8); } while (x2 - x1 < 2 || x1 + x2 === 0 || x1 * x2 === 0); const s = x1 + x2, p = x1 * x2;
+      const f = `x² ${sg(-s)}x ${sg(p)}`.replace(/([+−]) 1x/, '$1 x');
+      return { q: L3(`Сколько целых решений у неравенства ${f} < 0?`, `${f} < 0 теңсіздігінің неше бүтін шешімі бар?`, `How many integer solutions does ${f} < 0 have?`),
+        a: x2 - x1 - 1, wrong: [[x2 - x1 + 1, 'ends'], [x2 - x1, 'ends']], steps: [`x₁ = ${x1}, x₂ = ${x2}`, `${x1} < x < ${x2}`] }; },
+    tangent(r) { let b, c, x0; do { b = int(r, -6, 6); c = int(r, -9, 9); x0 = int(r, -3, 4); } while (!b || !c || !x0 || c === x0 * x0 || c - x0 * x0 === 0);
+      const f = `x² ${sg(b)}x ${sg(c)}`.replace(/([+−]) 1x/, '$1 x'), yi = c - x0 * x0;
+      return { q: L3(`Касательная к графику y = ${f} в точке x₀ = ${x0} пересекает ось Oy в точке с какой ординатой?`, `y = ${f} графигіне x₀ = ${x0} нүктесінде жүргізілген жанама Oy осін қандай ординатада қияды?`, `The tangent to y = ${f} at x₀ = ${x0} meets the y-axis at what y?`),
+        a: yi, wrong: [[c, 'noDeriv'], [c + x0 * x0, 'sign']], steps: [`y′ = 2x ${sg(b)}, k = ${2 * x0 + b}`, `y(${x0}) = ${x0 * x0 + b * x0 + c}`, `y = f(x₀) + k(x − x₀); x = 0 → y = ${yi}`] }; },
+    volume(r) { const [k, m] = [[2, 2], [3, 3], [4, 2], [4, 8], [6, 4], [3, 1], [2, 1]][int(r, 0, 6)], ans = k * k / m;
+      const h = m === 1 ? ['высоту не меняли', 'биіктігі өзгермеді', 'the height stays'] : [`высоту уменьшили в ${m} раза`, `биіктігін ${m} есе азайтты`, `the height is divided by ${m}`];
+      return { q: L3(`Радиус основания цилиндра увеличили в ${k} раза, ${h[0]}. Во сколько раз увеличился объём?`, `Цилиндр табанының радиусын ${k} есе арттырды, ${h[1]}. Көлемі неше есе артты?`, `The base radius of a cylinder is multiplied by ${k}, ${h[2]}. How many times larger is the volume?`),
+        a: ans, wrong: [[k / m === ans ? k : k / m, 'noSquare'], [k * k, 'formula']], steps: ['V = πr²h', `${k}² : ${m} = ${ans}`] }; },
+    vectors(r) { let u, v, p; do { u = [1, 2, 3, 4][int(r, 0, 3)]; v = int(r, -6, 6); p = int(r, -5, 5); } while (!v || !p || (p * v) % u);
+      const m = -p * v / u;
+      return { q: L3(`При каком m векторы a(m; ${p}) и b(${u}; ${v}) перпендикулярны?`, `m-нің қандай мәнінде a(m; ${p}) және b(${u}; ${v}) векторлары перпендикуляр?`, `For which m are a(m; ${p}) and b(${u}; ${v}) perpendicular?`),
+        a: m, wrong: [[-m, 'sign'], [p * u / v === m || !Number.isInteger(p * u / v) ? m + u : p * u / v, 'formula']], steps: [`a·b = ${u}m ${sg(p * v)} = 0`, `m = ${m}`] }; },
+    expeq(r) { const x0 = int(r, 1, 5), a = int(r, 1, 3), N = 2 ** x0 * (2 ** a + 1);
+      return { q: L3(`Реши уравнение 2^(x + ${a}) + 2^x = ${N}`, `2^(x + ${a}) + 2^x = ${N} теңдеуін шеш`, `Solve 2^(x + ${a}) + 2^x = ${N}`),
+        a: x0, wrong: [[x0 + a, 'shift'], [x0 + 1, 'formula']], steps: [`2^x · (2^${a} + 1) = ${N}`, `2^x = ${2 ** x0}`, `x = ${x0}`] }; },
+    stereo(r) { const k = [2, 3, 4][int(r, 0, 2)];
+      return { q: L3(`Все рёбра куба увеличили в ${k} раза. Во сколько раз увеличилась площадь его поверхности?`, `Кубтың барлық қырларын ${k} есе арттырды. Бетінің ауданы неше есе артты?`, `Every edge of a cube is multiplied by ${k}. How many times larger is its surface area?`),
+        a: k * k, wrong: [[k ** 3, 'formula'], [k, 'noSquare']], steps: ['S = 6a²', `${k}² = ${k * k}`] }; }
+  });
   function high(r, id) {
     const h = HARD[id](r), task = { type: 'num', id, q: h.q, a: String(h.a), wrong: h.wrong.filter(([v]) => String(v) !== String(h.a)).map(([v, k]) => [String(v), k]), steps: h.steps };
     return { ...task, type: 'choice', level: 'high', block: 'high', options: Gen.options(task, 4, r) };
@@ -206,7 +238,7 @@
   }
   const max = item => (item.type === 'match' || item.type === 'multi' ? 2 : 1);
 
-  /* 20 single + 5 high level (5 of 11) + 5 context (1 of 9 situations, not the last one) + 5 multi (5 of 9) + 5 matching (5 of 11 pairs).
+  /* 20 single + 5 high level (5 of 19) + 5 context (1 of 9 situations, not the last one) + 5 multi (5 of 9) + 5 matching (5 of 11 pairs).
      Was: 20 single + 5 high level + 5 context + 5 multi + 5 matching = 40 tasks, 50 points.
      Every item carries its block, so the result by block stays right after "later" moves a task to the end. */
   const PAIRS = [['linear', 'percent'], ['deriv', 'integral'], ['logs', 'powers'], ['pythag', 'circle'], ['arith', 'geom'], ['quad', 'roots'], ['angles', 'pythag'], ['system', 'linear'], ['trig', 'logs'], ['prob', 'stats'], ['ratio', 'motion']];
