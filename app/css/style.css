@@ -300,3 +300,6 @@ thead:not(:has(th:not(:empty))) { display: none; }
 /* per-task exam clock: amber past the 2-minute norm, red past 3 minutes */
 #taskclock[data-over=warn] { color: var(--warn); font-weight: 600; }
 #taskclock[data-over=skip] { color: var(--bad); font-weight: 700; }
+/* second-language view of a task: a quiet text button, not a second call to action */
+button.link { background: none; border: 0; box-shadow: none; padding: 4px 0; min-height: 0; color: var(--accent); text-decoration: underline; font-weight: 500; width: auto; }
+[data-testid=alt-q] { color: var(--muted); margin-top: -6px; }
