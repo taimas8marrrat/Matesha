@@ -274,6 +274,24 @@
   const bossReady = g => { const core = TOPICS.filter(x => x.g === g && x.core && G[x.id]); return core.length && core.every(x => C.known(S, x.id)); };
 
   const topicBtn = id => btn('topic', tx(topic(id).name), id);
+  /* which plan topics were moved up because the last mocks lost points there */
+  const mockNote = () => {
+    if (!S.goal.includes('ent')) return '';
+    const miss = C.mockMissed(S), up = route().filter(x => miss.has(x.id)).slice(0, 5);
+    return up.length ? `<p data-testid="mock-up"><small>${t('mockUp')}: ${up.map(x => tx(x.name)).join(', ')}.</small></p>` : '';
+  };
+  /* profile mock scores out of 50, week by week, against the target */
+  const mockChart = () => {
+    const ms = S.exams.filter(e => e.kind === 'prof' && e.max).slice(-10);
+    if (!ms.length) return '';
+    const W = 320, H = 150, L = 26, B = 20, y = v => Math.round(H - B - (H - B - 8) * Math.min(50, v) / 50), x = i => Math.round(L + 18 + i * ((W - L - 44) / Math.max(1, ms.length - 1)));
+    const pts = ms.map((e, i) => [x(ms.length === 1 ? 0 : i), y(e.score / e.max * 50), Math.round(e.score / e.max * 50)]);
+    const grid = [0, 25, 50].map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="g"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('');
+    const dots = pts.map(([a, b, v], i) => `<circle cx="${a}" cy="${b}" r="4"/><text x="${a}" y="${b - 8}" text-anchor="middle">${v}</text><text x="${a}" y="${H - 4}" text-anchor="middle">${esc(ms[i].date.slice(5))}</text>`).join('');
+    const last = pts.at(-1)[2], gap = S.target - last;
+    return `<h2>${t('mockTrend')}</h2><svg class="mock-chart" data-testid="mock-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('mockTrend')}">${grid}<line x1="${L}" x2="${W}" y1="${y(S.target)}" y2="${y(S.target)}" class="goal"/><text x="${W - 2}" y="${y(S.target) - 4}" text-anchor="end" class="goal-t">${t('goalScore')} ${S.target}</text><polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}"/>${dots}</svg>
+      <p><small>${gap > 0 ? `${t('mockGap')}: ${gap}` : t('mockReached')}. ${t('mockScale')}</small></p>`;
+  };
   /* says on what the hours in the plan are based: the learner's own speed or the fixed assumption */
   const paceNote = rt => {
     const sp = C.speed(S);
@@ -374,7 +392,7 @@
       const ent = S.goal.includes('ent'), known = knownIds(), now = Value.score(known), then = Value.score([...known, ...p.weeks.flatMap(w => w.ids)]), need = ent && Value.toTarget(fullRoute(), known, S.target);
       const value = ent ? `<h2>${t('valueH')}</h2><p data-testid="value">${t('covNow')}: ${now.profile}/50 · ${t('lit')}: ${now.literacy}/10<br>${t('covPlan')}: ${then.profile}/50 · ${t('lit')}: ${then.literacy}/10<br>${t('forTarget')} ${S.target}: ${need.topics} ${t('topicsN')}, ~${need.hours} ${t('hrs')}${need.reachable ? '' : ` (${t('notReach')})`}</p><p><small>${t('covNote')}</small></p>` : '';
       return `<h1>${t('planTab')}</h1><p>${t('deadline')}: ${S.deadline} · ${S.minutes} × ${S.perWeek}</p>
-        <p>${t('fNeed')}: ${f.need} · ${t('fHave')}: ${f.have}${p.left.length && f.minutesNeeded ? `<br>${t('fMore')} ${f.minutesNeeded}` : ''}</p>${f.days < 21 && f.need > f.have * 2 ? `<p><strong>${t('deadlineTight')}</strong></p>` : ''}<p><small>${t('fNote')}</small></p>${paceNote(route())}${value}
+        <p>${t('fNeed')}: ${f.need} · ${t('fHave')}: ${f.have}${p.left.length && f.minutesNeeded ? `<br>${t('fMore')} ${f.minutesNeeded}` : ''}</p>${f.days < 21 && f.need > f.have * 2 ? `<p><strong>${t('deadlineTight')}</strong></p>` : ''}<p><small>${t('fNote')}</small></p>${paceNote(route())}${mockNote()}${value}
         ${whatIf()}
         ${p.reserve ? `<p>${t('reserve')}</p>` : ''}
         ${p.weeks.map((w, i) => `<details ${i ? '' : 'open'}><summary>${t('week')} ${i + 1} (${w.from})</summary><ul>${w.ids.map(id => `<li>${topicBtn(id)}</li>`).join('') || `<li>${t('cont')}</li>`}</ul></details>`).join('')}
@@ -414,7 +432,7 @@
     },
     exam() {
       return `<h1>${t('exam')}</h1><p>${t('examNote')}</p><details data-testid="rules"><summary>${t('tacticsH')}</summary><ol>${[1, 2, 3, 4].map(i => `<li>${t('tr' + i)}</li>`).join('')}</ol></details><p>${btn('exam', t('lit'), 'lit', 'data-testid="exam-lit"')}</p><p>${btn('exam', t('prof'), 'prof', 'data-testid="exam-prof"')}</p>
-        <h2>${t('exams')}</h2><ul>${S.exams.slice(-8).reverse().map(e => `<li>${esc(e.date)}: ${Number(e.score)}/${Number(e.max)}</li>`).join('') || `<li>${t('none')}</li>`}</ul>
+        ${S.goal.includes('ent') ? mockChart() : ''}<h2>${t('exams')}</h2><ul>${S.exams.slice(-8).reverse().map(e => `<li>${esc(e.date)}: ${Number(e.score)}/${Number(e.max)}</li>`).join('') || `<li>${t('none')}</li>`}</ul>
         <h2>${t('bosses')}</h2><ul>${GRADES.map(g => `<li>${g === 12 ? t('g_uni') : g}: ${S.bosses[g] ? t('won') : bossReady(g) ? btn('boss', t('fight'), g) : t('locked')}</li>`).join('')}</ul>`;
     },
     progress() {

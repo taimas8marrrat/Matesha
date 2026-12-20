@@ -254,3 +254,12 @@ body[data-view=lang] button { max-width: 360px; margin: 12px auto; min-height: 5
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 thead:not(:has(th:not(:empty))) { display: none; }
+
+/* mock exam trend */
+.mock-chart { width: 100%; max-width: 480px; height: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); font-size: 10px; }
+.mock-chart text { fill: currentColor; opacity: .75; }
+.mock-chart .g { stroke: var(--line); }
+.mock-chart .goal { stroke: var(--ok); stroke-dasharray: 5 4; stroke-width: 1.5; }
+.mock-chart .goal-t { fill: var(--ok); opacity: 1; }
+.mock-chart polyline { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.mock-chart circle { fill: var(--accent); }
