@@ -1,6 +1,7 @@
 // run: node tests/core.test.js
 const assert = require('assert');
 const C = require('../app/js/core.js'), Gen = require('../app/js/gen.js'), { TOPICS } = require('../app/js/map.js');
+require('../app/js/drill.js');
 const collisions = {};
 let seed = 1; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const ids = new Set(TOPICS.map(t => t.id));
@@ -20,15 +21,16 @@ for (const [id, g] of Object.entries(Gen.G)) {
     }
   }
 }
-// independent check of roots
-for (let i = 0; i < 500; i++) {
+// independent check of roots: put each root back into the equation (any a, incomplete forms too)
+const forms = new Set();
+for (let i = 0; i < 2000; i++) {
   const task = Gen.G.quad(r), eq = task.q[2].split(': ')[1].replace(/−/g, '-').replace(/\s/g, '').replace('=0', '');
-  for (const x of task.a.split(';').map(Number)) {
-    const m = eq.match(/^x²(?:([+-])(\d*)x)?([+-]\d+)$/); assert(m, eq);
-    const b = m[1] ? Number(m[1] + (m[2] || 1)) : 0;
-    assert.strictEqual(x * x + b * x + Number(m[3]), 0, eq + ' x=' + x);
-  }
+  const terms = eq.match(/[+-]?[^+-]+/g), val = x => terms.reduce((s, t) => { const m = t.match(/^([+-]?)(\d*)(x²|x)?$/); assert(m, eq + ' / ' + t); const c = Number(m[1] + (m[2] || (m[3] ? 1 : 0))); return s + c * (m[3] === 'x²' ? x * x : m[3] ? x : 1); }, 0);
+  const xs = task.a.split(';').map(Number); assert(xs.length === 2 && xs[0] !== xs[1], eq);
+  for (const x of xs) assert.strictEqual(val(x), 0, eq + ' x=' + x);
+  forms.add(terms.length + (terms[0].startsWith('x') ? 'm' : 'a'));
 }
+assert(forms.size >= 4, 'quad forms: ' + [...forms]);
 for (const [a, i] of [['1.5', '1 1/2'], ['0.5', '.5'], ['7', '7.'], ['7', '+7'], ['-3', '–3'], ['5', '5%']]) assert(C.check({ type: 'num', a }, i), i);
 assert(!C.check({ type: 'num', a: '23' }, '2 3'));
 assert(C.check({ type: 'num', a: '1/2' }, '0,5') && !C.check({ type: 'num', a: '1/2' }, '') && !C.check({ type: 'num', a: '0' }, 'abc'));
@@ -74,6 +76,42 @@ for (let i = 0; i < 1000; i++) {
   }
 }
 console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 50 points');
+{
+  // high-level block: 5 different tasks per paper, each with one right option among 4 and a sane text
+  for (let i = 0; i < 300; i++) {
+    const hi = Exam.profile(r, ids2).filter(x => x.block === 'high');
+    assert.strictEqual(hi.length, 5); assert.strictEqual(new Set(hi.map(x => x.id)).size, 5);
+  }
+  for (const id of Object.keys(Exam.HARD)) for (let i = 0; i < 2000; i++) {
+    const x = Exam.high(r, id), text = JSON.stringify(x);
+    assert(!/NaN|undefined|Infinity|− −|\+ -|\+ 0\b|− 0\b/.test(text), text);
+    assert(x.options.length === 4 && new Set(x.options).size === 4 && x.options.filter(o => C.check({ ...x, type: 'num' }, o)).length === 1, text);
+    assert(Number.isFinite(+x.a), text);
+  }
+  console.log('OK high level:', Object.keys(Exam.HARD).join(' '));
+}
+{
+  // mock variety: every situation gives 5 clean tasks with one right option among 4; the last situation is not repeated
+  const known = new Set(TOPICS.map(t => t.id));
+  for (const name of Object.keys(Exam.CTX)) for (let i = 0; i < 2000; i++) {
+    const set = Exam.CTX[name](r);
+    assert.strictEqual(set.length, 5);
+    for (const x of set) {
+      const text = JSON.stringify(x);
+      assert(!/NaN|undefined|Infinity|− −|\+ -/.test(text), text);
+      assert(Gen.G[x.id] && known.has(x.id), 'context id ' + x.id);
+      assert(x.options.length === 4 && new Set(x.options).size === 4 && x.options.filter(o => C.check({ ...x, type: 'num' }, o)).length === 1, text);
+    }
+  }
+  for (let i = 0; i < 500; i++) { const last = Object.keys(Exam.CTX)[i % 9]; assert(Exam.profile(r, ids2, last).filter(x => x.block === 'context').every(x => x.ctx !== last)); }
+  for (const id of Object.keys(Exam.MULTI)) for (let i = 0; i < 2000; i++) {
+    const x = Exam.multi(r, id), text = JSON.stringify(x);
+    assert(!/NaN|undefined|− −|\+ -/.test(text), text);
+    assert(x.options.length === 5 && new Set(x.options).size === 5 && x.a.length >= 1 && x.a.length <= 3 && x.a.every(v => x.options.includes(v)), text);
+  }
+  for (const [a, b] of Exam.PAIRS) assert(Gen.G[a] && Gen.G[b], 'pair ' + a + b);
+  console.log('OK mock variety:', Object.keys(Exam.CTX).length, 'situations,', Object.keys(Exam.MULTI).length, 'multi,', Exam.PAIRS.length, 'pairs,', Object.keys(Exam.HARD).length, 'high');
+}
 
 {
   const S = { topic: {}, goal: ['ent'], grade: 9, minutes: 60, perWeek: 7, deadline: '2027-03-01', log: {}, review: { n: 4, ok: 3 } };
@@ -159,6 +197,7 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
     assert.strictEqual(String(count), task.a, task.q[0]);
   }
   const known = new Set(TOPICS.map(t => t.id));
+  for (const id of Object.keys(Exam.HARD)) assert(known.has(id), 'high-level id: ' + id);
   for (const ids of [...V.PROFILE, ...V.LIT]) for (const id of ids) assert(known.has(id), 'spec map: ' + id);
   assert.strictEqual(V.score([...known]).profile, 50); assert.strictEqual(V.score([...known]).literacy, 10);
   const S = { topic: {}, goal: ['ent'], grade: 11, minutes: 60, perWeek: 6, deadline: '2027-06-01' };
@@ -220,3 +259,91 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
   const late = mk(); late.topic.order = { hist: [1, 1, 1, 1, 1, 1, 1, 1], mastered: true, due: '2026-10-01' }; assert(R.profile(late, day).mid < R.profile(more, day).mid);
   assert(R.gains(mk(), TOPICS, day).length === 3);
   console.log('OK readiness: empty', empty.low + '-' + empty.high, 'full', full.low + '-' + full.high, 'mixed', mixed.low + '-' + mixed.high); }
+
+{ // answers typed the way learners write them
+  const ok = (type, a, i) => assert(C.check({ type, a }, i), `${a} <- ${i}`), no = (type, a, i) => assert(!C.check({ type, a }, i), `${a} !<- ${i}`);
+  ok('num', '4', 'x = 4'); ok('num', '-3', 'x₁ = −3'); ok('num', '76', '76°'); ok('num', '120', '120 м²'); ok('num', '300', '300 ₸'); ok('num', '12', '12 km');
+  ok('set', '4;5', '4, 5'); ok('set', '4;5', '5 4'); ok('set', '4;5', 'x₁ = 4; x₂ = 5'); ok('set', '0.5;2', '0,5;2'); ok('num', '4.5', '4,5');
+  no('num', '23', '2 3'); no('num', '5', '5x'); no('set', '4;5', '4,5;6'); no('set', '4;5', '4');
+  // shown text has no "1x", "+ 0", "+ −" after tidy, in any task type
+  require('../app/js/topics3.js'); require('../app/js/topics4.js'); require('../app/js/topics5.js');
+  const Tidy = require('../app/js/tidy.js'), ugly = /(^|[^\d.,\w])1[a-zA-Zα-ω]|[+−-] 0[a-zα-ω]|[+−] 0(?![\d.,])|\^1(?![\d.,])|\+ −|− −|\+ -/;
+  for (const t of TOPICS) for (const k of Gen.kinds(t.id)) for (let i = 0; i < 300; i++) {
+    const x = Tidy.tidy(k === 'calc' ? Gen.G[t.id](r) : k === 'check' ? Gen.check(t.id, r) : Gen.V[t.id][k](r));
+    for (const s of [x.q, x.steps].flat(2)) if (typeof s === 'string') assert(!ugly.test(s), `${t.id}/${k}: ${s}`);
+  }
+  console.log('OK typed answers and clean text');
+}
+
+{ // Russian nouns agree with the number before them ("3 шара", not "3 шаров")
+  assert.strictEqual(Gen.pl(1, 'шар', 'шара', 'шаров'), '1 шар'); assert.strictEqual(Gen.pl(22, 'шар', 'шара', 'шаров'), '22 шара');
+  assert.strictEqual(Gen.pl(12, 'шар', 'шара', 'шаров'), '12 шаров'); assert.strictEqual(Gen.pl(111, 'шар', 'шара', 'шаров'), '111 шаров');
+  const forms = [['шар', 'шара', 'шаров'], ['ученик', 'ученика', 'учеников'], ['квадрат', 'квадрата', 'квадратов'], ['оборот', 'оборота', 'оборотов'], ['подписчик', 'подписчика', 'подписчиков'],
+    ['тетрадь', 'тетради', 'тетрадей'], ['булочку', 'булочки', 'булочек'], ['книгу', 'книги', 'книг'], ['порцию', 'порции', 'порций'], ['лампа', 'лампы', 'ламп'], ['минута', 'минуты', 'минут'], ['билет', 'билета', 'билетов']];
+  const pre = /(?:^|\s)(?:из|от|до|у|без|для|с|со|к|о|об|в|во|при|за|под|над|около|по)\s$/i;
+  for (const t of TOPICS) for (const k of Gen.kinds(t.id)) for (let i = 0; i < 200; i++) {
+    const x = k === 'calc' ? Gen.G[t.id](r) : k === 'check' ? Gen.check(t.id, r) : Gen.V[t.id][k](r);
+    const ru = Array.isArray(x.q) && x.q.length === 3 && typeof x.q[0] === 'string' ? x.q[0] : '';
+    for (const m of ru.matchAll(/(?<![\d.,\/^])(\d+) (?:одинаковых |одинаковый )?([а-яё]+)/g)) {
+      if (pre.test(ru.slice(0, m.index))) continue;
+      const f = forms.find(f => f.includes(m[2])); if (f) assert(Gen.pl(+m[1], ...f).endsWith(' ' + m[2]), `${t.id}/${k}: ${ru}`);
+    }
+  }
+  console.log('OK russian plurals');
+}
+
+/* personal pace: hours per topic from the learner's own history */
+{
+  const V = require('../app/js/value.js'), quad = TOPICS.find(t => t.id === 'quad'), lin = TOPICS.find(t => t.id === 'linear');
+  const few = { log: { '2026-12-01': { n: 10, ok: 8, sec: 600 } }, topic: {} };
+  assert(!C.speed(few).ok && C.speed(few).n === 10, 'too little data → assumption');
+  V.setPace(C.speed(few)); assert.strictEqual(V.hours(quad), V.base(quad));
+  const slow = { log: { '2026-12-01': { n: 60, ok: 36, sec: 60 * 100 } }, topic: { quad: { hist: [0, 1, 0, 0, 1, 0], n: 12, sec: 12 * 150, mastered: false }, linear: { hist: [1, 1, 1, 1, 1, 1, 1], n: 7, sec: 7 * 40, mastered: false } } };
+  const sp = C.speed(slow);
+  assert(sp.ok && sp.k > 1.3 && sp.own.quad > sp.k, 'slow learner is slower, slowest on quad: ' + JSON.stringify(sp));
+  V.setPace(sp);
+  assert(V.hours(quad) > V.base(quad), 'quad takes longer');
+  assert(V.hours(lin) < V.base(lin), 'almost done topic takes less');
+  const fast = C.speed({ log: { a: { n: 40, ok: 38, sec: 40 * 30 } }, topic: {} });
+  assert(fast.k < 1, 'fast learner'); V.setPace(fast); assert(V.hours(TOPICS[0]) <= V.base(TOPICS[0]));
+  V.setPace(null); assert.strictEqual(V.hours(quad), V.base(quad));
+  console.log('OK pace: slow k', sp.k, 'quad', sp.per.quad, 'fast k', fast.k);
+}
+
+/* mock mistakes move topics up in the plan */
+{
+  const base = { topic: {}, goal: ['ent'], grade: 11, minutes: 60, perWeek: 7, deadline: '2027-06-01', exams: [] };
+  const r0 = C.path(base, TOPICS, id => !!Gen.G[id]).map(t => t.id);
+  const late = r0.filter(id => require('../app/js/value.js').profile[id]).at(-1);
+  const r1 = C.path({ ...base, exams: [{ kind: 'prof', missed: [late] }] }, TOPICS, id => !!Gen.G[id]).map(t => t.id);
+  assert(r1.indexOf(late) < r0.indexOf(late), `missed ${late} moves up: ${r0.indexOf(late)} → ${r1.indexOf(late)}`);
+  for (const t of TOPICS) for (const n of t.need) if (r1.includes(n) && r1.includes(t.id)) assert(r1.indexOf(n) < r1.indexOf(t.id), 'prereq order kept');
+  console.log('OK mock boost:', late, r0.indexOf(late), '→', r1.indexOf(late));
+}
+
+/* trap tasks: "what was the mistake?" */
+{
+  const Traps = require('../app/js/traps.js'), I = global.window.I18N, has = k => I.has('e_' + k), pool = I.errKeys();
+  let rr = 7; const r = () => (rr = rr * 48271 % 2147483647) / 2147483647;
+  let n = 0, topics = 0;
+  for (const t of TOPICS) {
+    let any = false;
+    for (let i = 0; i < 20; i++) {
+      const x = Traps.make(t.id, r, has, pool, ['sign']);
+      if (!x) continue; any = true; n++;
+      assert(x.options.includes(x.a) && new Set(x.options).size === x.options.length && x.options.length >= 3, t.id + ' options ' + x.options);
+      assert(x.options.every(o => has(o.slice(2))), t.id + ' texts');
+      const q = x.q.join(' '); assert(!/NaN|undefined|Infinity| X\./.test(q), t.id + ': ' + q);
+    }
+    if (any) topics++;
+  }
+  assert(topics >= 20, 'traps for ' + topics + ' topics');
+  console.log('OK traps:', n, 'tasks over', topics, 'topics');
+}
+{ // stages come from mastered topics; review gaps never jump past the UNT; week days count, nothing is lost
+  assert.strictEqual(C.stage(0), 0); assert.strictEqual(C.stage(3), 1); assert.strictEqual(C.stage(39), 3); assert.strictEqual(C.stage(73), 4);
+  assert.strictEqual(C.gapTo({ goal: ['ent'], deadline: '2027-01-10' }, '2027-01-01', 16), 4);
+  assert.strictEqual(C.gapTo({ goal: ['gaps'], deadline: '2027-01-10' }, '2027-01-01', 16), 16);
+  assert.strictEqual(C.gapTo({ goal: ['ent'], deadline: '2027-06-10' }, '2027-01-01', 16), 16);
+  assert.strictEqual(C.weekDays({ '2027-01-07': true, '2027-01-05': true, '2026-12-30': true }, '2027-01-07'), 2);
+  console.log('OK stage, exam-aware spacing, week days'); }

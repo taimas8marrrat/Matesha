@@ -7,7 +7,8 @@
   const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
 
   function value(s) {
-    let v = String(s).trim().replace(/[−–—]/g, '-').replace(/,/g, '.').replace(/%$/, '').replace(/^\+/, '');
+    // "x = 4", "x₁ = 4", "76°", "120 м²", "300 ₸" are read as the number itself
+    let v = String(s).trim().replace(/[−–—]/g, '-').replace(/^[a-zа-яё][\w₀-₉]*\s*=\s*/i, '').replace(/\s*[%°₸]$/, '').replace(/\s+[a-zа-яё]+\.?[²³]?$/i, '').replace(/,/g, '.').replace(/^\+/, '');
     const mixed = v.match(/^(-?)(\d+)\s+(\d+)\/(\d+)$/);            // 1 1/2
     if (mixed) return Number(mixed[4]) ? (mixed[1] ? -1 : 1) * (Number(mixed[2]) + Number(mixed[3]) / Number(mixed[4])) : NaN;
     if (/\d\s+\d/.test(v)) return NaN;                                // "2 3" is not 23
@@ -20,10 +21,20 @@
     if (task.type === 'choice') return input === task.a;
     if (task.type === 'num') return same(value(input), value(task.a));
     const parse = s => String(s).split(';').map(value).sort((x, y) => x - y);
-    const a = parse(task.a), b = parse(input);
+    const a = parse(task.a);
+    let b = parse(input);
+    // "4, 5" or "4 5" for two roots: a list without ";" is accepted when it has the right length
+    if (!String(input).includes(';') && a.length > 1) { const alt = String(input).trim().split(/\s*,\s*|\s+/).map(value).sort((x, y) => x - y); if (alt.length === a.length) b = alt; }
     return a.length === b.length && a.every((x, i) => same(x, b[i]));
   }
 
+  /* with the UNT ahead, a review gap never jumps past the exam: at most half of the days left,
+     so a mastered topic is seen at least once more before the test (spacing is tuned to the retention period) */
+  const gapTo = (S, today, gap) => {
+    if (!S.goal || !S.goal.includes('ent') || !S.deadline) return gap;
+    const left = daysBetween(today, S.deadline);
+    return left > 1 ? Math.min(gap, Math.max(1, Math.floor(left / 2))) : gap;
+  };
   const rec = (S, id) => (S.topic[id] ||= { hist: [], box: 0, due: null, mastered: false, assumed: false, miss: 0 });
   const accuracy = h => (h && h.length ? Math.round(100 * h.reduce((a, b) => a + b, 0) / h.length) : null);
   /* mastery: 7 right out of the last 8 without help. Then it comes back on a growing schedule;
@@ -38,10 +49,10 @@
     t.kinds = [...new Set(t.hk.filter(k => k && k !== 'x'))];
     if (t.mastered) {
       if (t.due && t.due <= today) {
-        if (good) { t.box = Math.min(t.box + 1, INTERVALS.length - 1); t.miss = 0; t.due = addDays(today, INTERVALS[t.box]); }
+        if (good) { t.box = Math.min(t.box + 1, INTERVALS.length - 1); t.miss = 0; t.due = addDays(today, gapTo(S, today, INTERVALS[t.box])); }
         else { t.miss++; t.box = 0; t.due = addDays(today, 1); if (t.miss >= 2) { t.mastered = false; t.due = null; t.hist = [0]; t.hk = [null]; t.hd = [today]; } }
       }
-    } else if (t.hist.length === 8 && t.hist.reduce((a, b) => a + b, 0) >= 7 && (!kind || t.kinds.length >= 2) && new Set(t.hd).size >= 2) { t.mastered = true; t.at = today; t.box = 0; t.miss = 0; t.due = addDays(today, INTERVALS[0]); }
+    } else if (t.hist.length === 8 && t.hist.reduce((a, b) => a + b, 0) >= 7 && (!kind || t.kinds.length >= 2) && new Set(t.hd).size >= 2) { t.mastered = true; t.at = today; t.box = 0; t.miss = 0; t.due = addDays(today, gapTo(S, today, INTERVALS[0])); }
     return t;
   }
 
@@ -59,9 +70,13 @@
   }
   /* what to study: everything the goal needs, ordered by value per hour, never before its prerequisites */
   const top = S => (S.goal.includes('uni') ? 12 : S.goal.includes('ent') ? Math.max(11, S.grade) : S.grade);
+  /* topics lost in the last two profile mocks: they count double in the plan order (an assumption) */
+  const MOCK_BOOST = 2;
+  const mockMissed = S => new Set((S.exams || []).filter(e => e.kind === 'prof').slice(-2).flatMap(e => Array.isArray(e.missed) ? e.missed : []));
   function path(S, topics, playable) {
     const left = topics.filter(t => playable(t.id) && t.g <= top(S) && !known(S, t.id));
     const vals = Value.values(S.goal, S.grade, topics);
+    if (S.goal.includes('ent')) mockMissed(S).forEach(id => { if (vals[id] > 0) vals[id] *= MOCK_BOOST; });
     // goal "UNT only": topics worth nothing for the exam stay out unless a worthwhile topic stands on them
     if (S.goal.length && S.goal.every(g => g === 'ent')) {
       const byId = Object.fromEntries(left.map(t => [t.id, t])), keep = new Set(), mark = t => { if (!t || keep.has(t.id)) return; keep.add(t.id); t.need.forEach(n => mark(byId[n])); };
@@ -121,6 +136,12 @@
     }
     return n;
   }
+  /* growth stage of the tree and the rank name: counted from mastered topics, never from time or XP,
+     so the character only grows with knowledge that was shown on two different days */
+  const STAGES = [0, 3, 10, 22, 40];
+  const stage = mastered => STAGES.filter(n => mastered >= n).length - 1;
+  /* study days in the last 7 against the learner's own days per week: nothing is lost on a missed day */
+  const weekDays = (days, today) => Array.from({ length: 7 }, (_, i) => addDays(today, -i)).filter(d => days[d]).length;
   const rank = xp => Math.floor(Math.sqrt(Math.max(0, xp) / 50)) + 1;
   /* daily mission scaled by the time the learner chose */
   function mission(minutes, away) {
@@ -129,7 +150,7 @@
     return { review: Math.round(5 * k), learn: Math.round(8 * k), weak: Math.max(2, Math.round(3 * k)), comeback: false };
   }
 
-  const api = { INTERVALS, hours: Value.hours, coreSet, focus, dayStr, addDays, daysBetween, value, check, rec, accuracy, answer, known, rootGap, path, forecast, placementNext, placementLevel, streak, rank, mission };
+  const api = { mockMissed, INTERVALS, gapTo, STAGES, stage, weekDays, hours: Value.hours, coreSet, focus, dayStr, addDays, daysBetween, value, check, rec, accuracy, answer, known, rootGap, path, forecast, placementNext, placementLevel, streak, rank, mission };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
 
@@ -159,6 +180,26 @@
     const span = Math.max(1, C.daysBetween(p.start, p.until)), gone = Math.min(span, Math.max(0, C.daysBetween(p.start, today)));
     const expected = Math.floor(p.ids.length * gone / span), done = p.ids.filter(id => S.topic[id]?.mastered || S.topic[id]?.assumed).length;
     return { expected, done, total: p.ids.length, gap: done - expected, pct: Math.round(100 * done / p.ids.length) };
+  };
+  /* personal pace: hours per topic from the learner's own time per task, accuracy and progress.
+     ASSUMPTIONS: a typical learner spends ~60 s per task at ~80% right; practice is ~60% of a topic's time,
+     theory the rest. Below MIN_TASKS solved tasks the fixed 2-3 h per topic is used. */
+  const MIN_TASKS = 30, REF_SEC = 60, REF_ACC = 0.8, TOPIC_MIN = 6;
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const mult = (sec, acc) => clamp(0.4 + 0.6 * clamp(sec / REF_SEC, 0.5, 2) * clamp(REF_ACC / Math.max(acc, 0.3), 0.75, 1.8), 0.6, 2.2);
+  C.MIN_TASKS = MIN_TASKS;
+  C.speed = S => {
+    const all = Object.values(S.log || {}).reduce((a, d) => ({ n: a.n + (d.n || 0), ok: a.ok + (d.ok || 0), sec: a.sec + (d.sec || 0) }), { n: 0, ok: 0, sec: 0 });
+    if (all.n < MIN_TASKS || !all.sec) return { ok: false, n: all.n, need: MIN_TASKS };
+    const sec = all.sec / all.n, acc = all.ok / all.n, k = mult(sec, acc), per = {}, own = {};
+    for (const [id, r] of Object.entries(S.topic || {})) {
+      if (!r || r.mastered || r.assumed || !Array.isArray(r.hist) || !r.hist.length) continue;
+      const right = r.hist.reduce((a, b) => a + b, 0), done = Math.min(1, right / 7);
+      let m = k;
+      if (r.n >= TOPIC_MIN && r.sec > 0) { m = mult(r.sec / r.n, right / r.hist.length); own[id] = m; }
+      per[id] = Math.round(m * (1 - 0.6 * done) * 100) / 100;   // theory read and part of the practice done
+    }
+    return { ok: true, n: all.n, sec: Math.round(sec), acc: Math.round(100 * acc), k: Math.round(k * 100) / 100, per, own };
   };
   C.log = (S, today, ok, sec, hinted) => {
     const d = (S.log[today] ||= { n: 0, ok: 0, sec: 0, hint: 0 });

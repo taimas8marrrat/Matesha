@@ -8,7 +8,7 @@
 
   const fresh = () => ({ app: 'matesha', v: 1, helped: false, ui: null, ready: false, name: '', grade: 9, goal: ['gaps'], deadline: C.addDays(C.dayStr(), 180), minutes: 30, perWeek: 5, why: '',
     level: null, topic: {}, days: {}, xp: 0, fixed: 0, mistakes: [], bosses: {}, notes: {}, links: [], history: [],
-    target: 35, alarmAt: '19:00', log: {}, review: { n: 0, ok: 0 }, errKinds: {}, cards: {}, exams: [], diag: [], plan: null, lastCheck: null, count: {}, selfErr: {} });
+    target: 35, alarmAt: '19:00', log: {}, review: { n: 0, ok: 0 }, errKinds: {}, cards: {}, exams: [], diag: [], plan: null, lastCheck: null, count: {}, selfErr: {}, calib: { sure: { n: 0, ok: 0 }, unsure: { n: 0, ok: 0 } } });
   const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const valid = o => isObj(o) && o.app === 'matesha' && o.v === 1 && [null, ...LANGS].includes(o.ui) && Number.isFinite(o.grade) && Array.isArray(o.goal) && Number.isFinite(o.minutes) && o.minutes >= 5 && o.minutes <= 600 && Number.isFinite(Date.parse(o.deadline)) && [3, 5, 7].includes(o.perWeek)
     && Number.isFinite(o.xp) && isObj(o.topic) && Object.values(o.topic).every(t => isObj(t) && Array.isArray(t.hist)) && isObj(o.days) && isObj(o.bosses) && isObj(o.notes)
@@ -26,6 +26,11 @@
     if (Array.isArray(r.exams)) r.exams = r.exams.filter(e => isObj(e) && dateOk(e.date) && Number.isFinite(e.score) && Number.isFinite(e.max));
     if (Array.isArray(r.diag)) r.diag = r.diag.filter(d => isObj(d) && dateOk(d.date) && (d.level === null || Number.isFinite(d.level)));
     if (Array.isArray(r.links)) r.links = r.links.filter(u => typeof u === 'string' && /^https?:\/\//i.test(u) && u.length < 500);
+    /* numbers that reach the page unescaped must be numbers, also in an imported file */
+    r.target = Number.isFinite(+r.target) ? Math.min(50, Math.max(5, Math.round(+r.target))) : 35; r.fixed = Number.isFinite(+r.fixed) ? Math.max(0, Math.round(+r.fixed)) : 0;
+    const cc = x => ({ n: Math.max(0, Math.round(+x?.n || 0)), ok: Math.max(0, Math.round(+x?.ok || 0)) });
+    r.calib = { sure: cc(r.calib?.sure), unsure: cc(r.calib?.unsure) };
+    r.mockRetry = isObj(r.mockRetry) && dateOk(r.mockRetry.date) && Array.isArray(r.mockRetry.ids) ? { date: r.mockRetry.date, ids: r.mockRetry.ids.filter(id => ids.has(id)).slice(0, 6) } : null;
     if (typeof r.name !== 'string') r.name = ''; if (typeof r.why !== 'string') r.why = '';
     return r;
   };
@@ -59,7 +64,11 @@
   // each topic remembers how many tasks it has given, so the types keep rotating
   const typed = (id, extra = {}) => { const k = (S.count[id] = (S.count[id] || 0) + 1) - 1, task = window.Tidy.tidy(Gen.task(id, Math.random, k)); if (task.type === 'choice' && !task.options) task.options = options(task, 4, Math.random); return { ...task, id, ...extra }; };
   const cycle = (ids, n, extra) => (ids.length ? Array.from({ length: n }, (_, i) => typed(ids[i % ids.length], extra)) : []);
-  const optionLabel = o => (o === 'yes' || o === 'no' ? t(o + 'S') : fmt(o));
+  const optionLabel = o => (o === 'yes' || o === 'no' ? t(o + 'S') : String(o).startsWith('e:') ? esc(t('e_' + o.slice(2))) : fmt(o));
+  /* trap tasks, aimed at the learner's most frequent slips first */
+  const hasErr = k => I18N.has('e_' + k);
+  const trap = id => { const top = Object.entries(S.errKinds).sort((a, b) => b[1] - a[1]).map(e => e[0]), task = window.Traps.make(id, Math.random, hasErr, [...top, ...I18N.errKeys()], top.slice(0, 5)); return task && { ...window.Tidy.tidy(task), options: task.options, a: task.a, id }; };
+  const trapIds = () => [...new Set([...S.mistakes, ...route().slice(0, 8).map(x => x.id), ...Object.keys(S.topic).filter(id => S.topic[id].hist.length)])].filter(id => playable(id) && window.Traps.can(id, hasErr));
   const figure = it => (it.fig ? `<figure data-testid="figure">${Fig.draw(it.fig)}</figure>` : '');
 
   /* design: line icons for the bottom bar, drawn in currentColor */
@@ -74,7 +83,7 @@
   };
   /* the character: a tree that grows through 5 stages with the rank, one branch per strand of knowledge the learner has mastered something in */
   function sprout() {
-    const stage = Math.min(4, Math.floor((C.rank(S.xp) - 1) / 3)), strands = Object.keys(STRANDS).filter(sid => TOPICS.some(x => x.s === sid && S.topic[x.id]?.mastered)).length;
+    const stage = C.stage(masteredCount()), strands = Object.keys(STRANDS).filter(sid => TOPICS.some(x => x.s === sid && S.topic[x.id]?.mastered)).length;
     const h = [26, 34, 42, 50, 56][stage], top = 92 - h, parts = [`<path class="ground" d="M20 92h80"/>`, `<path class="trunk" d="M60 92V${top}" stroke-width="${3 + stage * 1.5}"/>`];
     if (stage === 0) parts.push(`<ellipse class="leaf" cx="50" cy="${top - 2}" rx="11" ry="6" transform="rotate(-25 50 ${top - 2})"/>`, `<ellipse class="leaf" cx="70" cy="${top - 2}" rx="11" ry="6" transform="rotate(25 70 ${top - 2})"/>`);
     else {
@@ -88,13 +97,15 @@
   /* state of a topic on the library path: locked, recommended, in progress, mastered, time to review */
   const mapState = (x, rec) => { const r = S.topic[x.id]; return r?.mastered ? (r.due <= today() ? 'due' : 'mastered') : r?.assumed ? 'mastered' : r?.hist.length ? 'progress' : rec.has(x.id) ? 'rec' : x.need.some(n => !C.known(S, n)) ? 'locked' : 'open'; };
 
+  const mockDue = () => { if (!S.goal.includes('ent')) return false; const last = S.exams.filter(e => e.kind === 'prof').at(-1); return !last || C.daysBetween(last.date, today()) >= 7; };
   function go(name, extra = {}) { clearInterval(timer); if (run) run.live = false; view = { name, ...extra }; render(); window.scrollTo(0, 0); }
   function render() {
+    if (S.ui && S.ready) Value.setPace(C.speed(S));
     document.documentElement.lang = S.ui || 'ru';
     document.body.dataset.view = !S.ui ? 'lang' : !S.ready && view.name !== 'quiz' ? 'setup' : view.name;
     $nav.hidden = !S.ready || view.name === 'quiz';
     $app.innerHTML = !S.ui ? langView() : view.name === 'quiz' ? (run && run.live ? quizView() : '') : !S.ready ? setupView() : Views[view.name]();
-    $nav.innerHTML = ['today', 'lib', 'planTab', 'exam', 'progress', 'help'].map(n => btn('nav', `${ICONS[n]}<span>${n === 'help' ? '?' : t(n)}</span>`, n, `data-testid="nav-${n}" aria-label="${t(n)}" ${view.name === n ? 'aria-current="page"' : ''}`)).join('');
+    $nav.innerHTML = ['today', 'lib', 'exam', 'planTab', 'progress'].map(n => btn('nav', `${ICONS[n]}<span>${t(n)}</span>`, n, `data-testid="nav-${n}" aria-label="${t(n)}" ${n === 'exam' ? `class="center" ${S.ready && mockDue() ? 'data-due="true"' : ''}` : ''} ${view.name === n ? 'aria-current="page"' : ''}`)).join('');
   }
   const langView = () => `<h1>Matesha</h1><p>Выбери язык / Тілді таңда / Choose a language</p>${btn('lang', 'Русский', 'ru')}${btn('lang', 'Қазақша', 'kk')}${btn('lang', 'English', 'en')}`;
   const field = (label, html) => `<p><label>${label}<br>${html}</label></p>`;
@@ -106,13 +117,15 @@
     ${field(t('minutes'), `<input type="number" name="minutes" min="10" max="240" required value="${S.minutes}">`)}
     ${field(t('perWeek'), `<select name="perWeek">${[3, 5, 7].map(n => `<option ${n === S.perWeek ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
     ${field(t('target'), `<input type="number" name="target" min="5" max="50" value="${S.target}">`)}
-    ${field(t('alarmAt'), `<input type="time" name="alarmAt" value="${S.alarmAt}">`)}
+    ${field(t('alarmAt'), `<input type="time" name="alarmAt" value="${S.alarmAt}">`)}${LN() ? `<label><input type="checkbox" name="remind" data-testid="remind" ${S.remind !== false ? 'checked' : ''}> ${t('remindOn')}</label>` : ''}
     ${field(t('why'), `<input name="why" maxlength="200" value="${esc(S.why)}">`)}
-    <button data-testid="save-setup">${t('save')}</button></form>`;
+    <button data-testid="save-setup">${t('save')}</button> ${S.level !== null || S.xp ? `<button type="button" data-action="cancelSetup" data-testid="cancel-setup">${t('cancel')}</button>` : ''}</form>`;
 
+  /* after 23:00 and before 5:00 the app suggests sleep: memory needs it more than one more session */
+  const late = () => { const h = new Date().getHours(); return h >= 23 || h < 5; };
   const lastDay = () => Object.keys(S.days).sort().pop();
   const away = () => (lastDay() ? C.daysBetween(lastDay(), today()) : 0);
-  const rankName = () => t('r' + Math.min(4, Math.floor((C.rank(S.xp) - 1) / 3)));
+  const rankName = () => t('r' + C.stage(masteredCount()));
   function startDaily() {
     const m = C.mission(S.minutes, away()), path = route();
     const current = path[0]?.id;
@@ -120,6 +133,10 @@
     // spaced review first: it is the most useful part and the one a tired learner skips
     const items = [...cycle(reviewIds, Math.min(m.review, Math.max(3, reviewIds.length * 2))), ...S.mistakes.slice(0, 2).map(id => typed(id, { fix: true })), ...cycle(current ? [current] : [], m.learn), ...cycle(weak().filter(id => id !== current), m.weak)];
     if (!items.length) items.push(...cycle(TOPICS.filter(x => playable(x.id)).map(x => x.id), 8));
+    const mr = S.mockRetry;
+    if (mr && Array.isArray(mr.ids) && typeof mr.date === 'string' && mr.date <= today()) { items.unshift(...mr.ids.filter(id => G[id]).slice(0, 4).map(id => typed(id, { fix: true }))); S.mockRetry = null; }
+    const tp = [...reviewIds, ...weak()].find(id => window.Traps.can(id, hasErr)), tr = tp && trap(tp);
+    if (tr) items.splice(Math.min(items.length, 3), 0, tr);   // one trap a day keeps the typical slips in sight
     startRun('daily', items, { lesson: current && !(S.topic[current]?.hist.length) ? current : null });
   }
   // the short session: a little review, the next topic, one own mistake
@@ -134,9 +151,16 @@
     const budget = 120, spent = run.items.map((it, i) => ({ id: it.id, sec: Math.round(it.sec || 0), ok: Exam.points(it, run.answers[i]) === Exam.max(it), blank: run.answers[i] === undefined || run.answers[i] === null }));
     const done = spent.filter(x => x.sec), avg = done.length ? Math.round(done.reduce((s, x) => s + x.sec, 0) / done.length) : 0;
     const slow = spent.filter(x => x.sec > budget && !x.ok).sort((a, b) => b.sec - a.sec).slice(0, 3), blank = spent.filter(x => x.blank).length;
+    // minutes sunk past 3 minutes into tasks that still were not solved: what deferring would have saved
+    const sunk = Math.round(spent.filter(x => !x.ok && x.sec > SKIP_AT).reduce((s, x) => s + x.sec - SKIP_AT, 0) / 60);
+    const blocks = run.exam === 'lit' ? [] : ['single', 'high', 'context', 'multi', 'match'].map(b => { const ix = run.items.map((it, i) => i).filter(i => (run.items[i].block || 'single') === b); if (!ix.length) return null;
+      const sec = Math.round(ix.reduce((s, i) => s + (run.items[i].sec || 0), 0) / ix.length), pts = ix.reduce((s, i) => s + Exam.points(run.items[i], run.answers[i]), 0), mx = ix.reduce((s, i) => s + Exam.max(run.items[i]), 0);
+      return [t('bl_' + b), `${sec > budget ? '<strong>' : ''}${mmss(sec)}${sec > budget ? '</strong>' : ''}`, `${pts}/${mx}`]; }).filter(Boolean);
     return `<section data-testid="tactics"><h2>${t('tacticsH')}</h2><p>${t('avgTime')}: ${avg} ${t('sec')} (${t('budget')} ${budget})</p>
       ${blank ? `<p>${t('blanks')}: ${blank}. ${t('noBlank')}</p>` : ''}
-      ${slow.length ? `<p>${t('slowH')}</p><ul>${slow.map(x => `<li>${topicBtn(x.id)} ${x.sec} ${t('sec')}</li>`).join('')}</ul>` : ''}</section>`;
+      ${blocks.length ? `<div data-testid="time-blocks">${table([t('blockH'), t('avgShort'), t('points')], blocks)}</div>` : ''}
+      ${sunk ? `<p data-testid="sunk"><strong>${t('sunkA')} ${sunk} ${t('minShort')}</strong> ${t('sunkB')}</p>` : ''}
+      ${slow.length ? `<p>${t('slowH')}</p><ul>${slow.map(x => `<li>${topicBtn(x.id)} ${x.sec} ${t('sec')}</li>`).join('')}</ul>` : ''}<p><small>${t('skipRule')}</small></p></section>`;
   }
   const startRun = (kind, items, meta = {}) => { go('quiz'); run = { kind, items, i: 0, ok: 0, done: null, hint: 0, step: 0, at: Date.now(), live: true, answers: [], picked: {}, ...meta }; render(); };
   const savePlan = () => { const p = C.plan(S, route(), today()); S.plan = { start: today(), until: S.deadline, ids: p.weeks.flatMap(w => w.ids) }; save(); };
@@ -165,13 +189,27 @@
     savePlan();
   }
 
+  /* faded worked example in a new topic: the lesson shows a full example, then the first task comes with all steps
+     but the last, the next with the first half, then none. A step fades only after a right answer without help.
+     A task solved with shown steps counts as helped, so it does not count toward mastery */
+  /* the UNT is taken in one language, lessons are often in the other: the same task can be shown in the second
+     language (ru ↔ kk; English users see Russian). Terms are learned in both, nothing is translated by guesswork */
+  const altIdx = () => (li() === 0 ? 1 : 0);
+  const altLang = it => (!run || ['exam', 'placement'].includes(run.kind) || !Array.isArray(it.q) || !it.q[altIdx()] || it.q[altIdx()] === tx(it.q) ? ''
+    : run.alt ? `<p data-testid="alt-q" lang="${LANGS[altIdx()]}"><small>${Array.isArray(topic(it.id)?.name) ? `<strong>${esc(topic(it.id).name[altIdx()])}</strong> · ` : ''}${fmt(it.q[altIdx()])}</small></p>` : `<p>${btn('alt', t('altLang'), '', 'data-testid="alt" class="link"')}</p>`);
+  const scaf = it => {
+    if (!run || run.lesson !== it.id || ['placement', 'exam', 'prove'].includes(run.kind) || C.known(S, it.id) || !it.steps || it.steps.length < 2) return 0;
+    const lvl = run.fade || 1, n = it.steps.length;
+    return lvl === 1 ? n - 1 : lvl === 2 ? Math.floor(n / 2) : 0;
+  };
   function submit(input) {
     if (typeof input === 'string') { input = input.trim(); if (!input) return; }
     const it = run.items[run.i];
     if (run.done) return;
     if (run.kind === 'exam') { it.sec = (it.sec || 0) + (Date.now() - run.at) / 1000; run.answers[run.i] = input; return advance(); }
-    const ok = input !== null && C.check(it, input);
-    run.done = { ok, input };
+    const ok = input !== null && C.check(it, input), helped = run.hint > 0;
+    if (run.kind !== 'placement' && scaf(it)) { run.hint = Math.max(run.hint, 1); if (ok && !helped) run.fade = (run.fade || 1) + 1; }
+    run.done = { ok, input, conf: input !== null ? run.conf : null };
     if (ok) run.ok++;
     if (run.kind !== 'placement') C.log(S, today(), ok, (Date.now() - run.at) / 1000, run.hint > 0);
     if (run.kind === 'placement') { (run.seen[it.id] ||= []).push(ok); const r = (run.results[it.grade] ||= { ok: 0, n: 0 }); r.n++; if (ok) r.ok++; return advance(); }
@@ -181,12 +219,19 @@
     if (!ok && input !== null) { const w = it.wrong.find(([v]) => C.check({ ...it, a: v }, input)); if (w && I18N.has('e_' + w[1])) S.errKinds[w[1]] = (S.errKinds[w[1]] || 0) + 1; }
     const r = C.answer(S, it.id, ok, run.hint > 0, today(), it.kind);
     if (!ok) { r.assumed = false; if (!S.mistakes.includes(it.id)) S.mistakes.push(it.id); }
+    /* metacognition: confidence is compared with the result. A confident error is the most useful one to fix,
+       so it goes to the front of the notebook and comes up first in the next session */
+    const cf = run.done.conf;
+    if (cf) { S.calib[cf].n++; if (ok) S.calib[cf].ok++; if (cf === 'sure' && !ok) S.mistakes = [it.id, ...S.mistakes.filter(x => x !== it.id)]; }
     else if (!run.hint) { if (it.fix) S.fixed++; if (S.mistakes.includes(it.id)) S.mistakes = S.mistakes.filter(x => x !== it.id); S.xp += 5; }
     else S.xp += 2;
     save(); render();
   }
+  /* a flash card's "I knew it" is confirmed by one task: self-rating alone tends to overestimate what is known */
+  const setCard = (id, knew) => { const box = knew ? Math.min((S.cards[id]?.box ?? -1) + 1, 4) : 0; S.cards[id] = { box, due: C.addDays(today(), knew ? C.INTERVALS[box] : 1) }; save(); };
   function advance() {
-    run.done = null; run.hint = 0; run.step = 0; run.tag = null; run.i++; run.at = Date.now();
+    run.done = null; run.hint = 0; run.step = 0; run.tag = null; run.conf = null; run.i++; run.at = Date.now();
+    if (run.kind === 'cardcheck' && run.i >= run.items.length) { setCard(run.card, run.items[0] && run.ok > 0); run.live = false; return go('cards'); }
     if (run.i < run.items.length) return render();
     if (run.kind === 'placement') {
       const next = C.placementNext(run.results, run.start, GRADES);
@@ -202,17 +247,19 @@
       run.score = run.items.reduce((s, it, i) => s + Exam.points(it, run.answers[i]), 0);
       run.max = run.items.reduce((s, it) => s + Exam.max(it), 0);
       run.ok = run.items.filter((it, i) => Exam.points(it, run.answers[i]) === Exam.max(it)).length;
-      const kindAt = i => (run.exam === 'lit' ? 'single' : i < 25 ? 'single' : i < 30 ? 'context' : i < 35 ? 'multi' : 'match'), byType = {};
+      const kindAt = i => (run.exam === 'lit' ? 'single' : run.items[i].block || (i < 25 ? 'single' : i < 30 ? 'context' : i < 35 ? 'multi' : 'match')), byType = {};
       run.items.forEach((it, i) => { const b = (byType[kindAt(i)] ||= [0, 0]); b[0] += Exam.points(it, run.answers[i]); b[1] += Exam.max(it); });
       const lost = (it, i) => (it.parts || [it]).filter((p, j) => (it.parts ? (run.answers[i] || [])[j] !== p.a : Exam.points(it, run.answers[i]) < Exam.max(it))).map(p => p.id);
       const missed = [...new Set(run.items.flatMap((it, i) => lost(it, i)))];
-      if (run.answers.some(x => x !== undefined && x !== null && x !== '' && !(Array.isArray(x) && !x.length))) S.exams = [...S.exams, { date: today(), kind: run.exam, score: run.score, max: run.max, pred: run.exam === 'prof' ? Math.round(Ready.profile(S, today()).topics * 10) / 10 : null, byType, missed, knownMissed: missed.filter(id => S.topic[id]?.mastered),
+      if (run.answers.some(x => x !== undefined && x !== null && x !== '' && !(Array.isArray(x) && !x.length))) S.exams = [...S.exams, { date: today(), kind: run.exam, ctx: run.items.find(x => x.ctx)?.ctx, score: run.score, max: run.max, pred: run.exam === 'prof' ? Math.round(Ready.profile(S, today()).topics * 10) / 10 : null, byType, missed, knownMissed: missed.filter(id => S.topic[id]?.mastered),
         blank: run.items.filter((it, i) => run.answers[i] == null || (Array.isArray(run.answers[i]) && !run.answers[i].length)).length, slow: run.items.filter(it => (it.sec || 0) > Ready.SEC_BUDGET).length }].slice(-30);
       // a mock shows where points really leak: a missed topic returns to the route or comes up for review
       run.items.forEach((it, i) => (it.parts || [it]).forEach((p, j) => {
         const rec = S.topic[p.id], missed = it.parts ? (run.answers[i] || [])[j] !== p.a : Exam.points(it, run.answers[i]) < Exam.max(it);
         if (rec && missed) { rec.assumed = false; if (rec.mastered) rec.due = today(); }
       }));
+      // the missed topics come back once more the day after tomorrow: a delayed second look holds better than a review right away
+      if (run.exam === 'prof' || run.exam === 'lit') S.mockRetry = { date: C.addDays(today(), 2), ids: missed.filter(id => G[id]).slice(0, 6) };
       // exam mistakes go to the notebook
       run.items.forEach((it, i) => { if (Exam.points(it, run.answers[i]) < Exam.max(it) && G[it.id] && !S.mistakes.includes(it.id)) S.mistakes.push(it.id); });
     }
@@ -231,21 +278,23 @@
       const bad = weak()[0], gap = bad && C.rootGap(S, TOPICS, bad);
       return `<h1>${t('score')}: ${run.pct}% (${run.ok}/${run.items.length})</h1>
         ${run.kind === 'exam' ? `<p>${t('points')}: ${run.score}/${run.max}${run.exam === 'prof' ? ` · ${t('goalScore')}: ${S.target}` : ''}</p>` : ''}
-        ${run.kind === 'exam' ? tactics() : ''}${gap ? `<p>${t('rootGap')} ${btn('topic', tx(topic(gap).name), gap)}</p>` : ''}${btn('nav', t('finish'), run.kind === 'exam' ? 'exam' : 'today', 'data-testid="done"')}`;
+        ${run.kind === 'exam' ? tactics() : ''}${gap ? `<p>${t('rootGap')} ${btn('topic', tx(topic(gap).name), gap)}</p>` : ''}${run.kind === 'daily' && S.days[today()] ? `<p data-testid="day-done">${t('dayCounted')}</p>` : ''}${!['exam', 'placement'].includes(run.kind) && run.ok < run.items.length && S.mistakes.length ? `<p>${btn('fix', t('fixAll'), '', 'data-testid="fix-now"')}</p>` : ''}${btn('nav', t('finish'), run.kind === 'exam' ? 'exam' : 'today', 'data-testid="done"')}`;
     }
     const it = run.items[run.i], x = topic(it.id), a = run.done, silent = ['placement', 'exam', 'prove'].includes(run.kind);
-    const head = `<p>${run.i + 1} / ${run.items.length} ${run.kind === 'exam' ? '<span id="clock"></span>' : ''}</p>${run.kind === 'exam' && run.i < run.items.length - 1 ? `<p>${btn('later', t('later'), '', 'data-testid="later"')}</p>` : ''}<progress max="${run.items.length}" value="${run.i}"></progress>`;
+    const head = `<p>${run.i + 1} / ${run.items.length} ${run.kind === 'exam' ? `<span id="clock">${clock()}</span> · <span id="taskclock" data-testid="taskclock">${taskClock()}</span>` : ''}</p>${run.kind === 'exam' ? `<p id="skipnudge" data-testid="skipnudge" ${taskSec() > SKIP_AT ? '' : 'hidden'}><small>${t('skipNudge')}</small></p>` : ''}${run.kind === 'exam' && run.i < run.items.length - 1 ? `<p>${btn('later', t('later'), '', 'data-testid="later"')}</p>` : ''}<progress max="${run.items.length}" value="${run.i}"></progress>${run.items[run.i].level === 'high' ? `<p data-testid="level-high"><small>${t('lvlHigh')}</small></p>` : ''}`;
     const tail = `<p>${run.kind === 'placement' && !S.ready ? '' : btn('leave', t('leave'))}</p>`;
     if (it.type === 'match') return `${head}<h2>${t('matchQ')}</h2><form data-form="match">${it.parts.map((p, i) => `<p><label>${fmt(tx(p.q))}<br><select name="m${i}" required><option value="">?</option>${it.options.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></label></p>`).join('')}<button data-testid="submit">${t('next')}</button></form>${btn('skip', t('dunno'), '', 'data-testid="skip"')}${tail}`;
     if (it.type === 'multi') return `${head}<h2>${t('multiQ')}</h2><p data-testid="question">${fmt(tx(it.q))}</p><form data-form="multi">${it.options.map(o => `<p><label><input type="checkbox" name="o" value="${esc(o)}"> ${fmt(o)}</label></p>`).join('')}<button data-testid="submit">${t('next')}</button></form>${btn('skip', t('dunno'), '', 'data-testid="skip"')}${tail}`;
-    const intro = !silent && run.lesson === it.id && !a ? (() => { const ex = G[it.id](seeded(1)); return `<details ${run.i === 0 ? 'open' : ''}><summary>${tx(x.name)}</summary><p>${fmt(tx(x.rule))}</p><p>${esc(tx(x.simple))}</p><p>${esc(lib(x.id))}</p><h3>${t('example')}</h3><p>${fmt(tx(ex.q))}</p>${figure(ex)}${ex.steps.map(v => `<p>${fmt(tx(v))}</p>`).join('')}<p>= ${fmt(ex.a)}</p></details>`; })() : '';
+    const intro = !silent && run.lesson === it.id && !a ? (() => { const ex = window.Tidy.tidy(G[it.id](seeded(1))); return `<details ${run.i === 0 ? 'open' : ''}><summary>${tx(x.name)}</summary><p>${fmt(tx(x.rule))}</p><p>${esc(tx(x.simple))}</p><p>${esc(lib(x.id))}</p><h3>${t('example')}</h3><p>${fmt(tx(ex.q))}</p>${figure(ex)}${ex.steps.map(v => `<p>${fmt(tx(v))}</p>`).join('')}<p>= ${fmt(ex.a)}</p></details>`; })() : '';
     const keys = it.type === 'num' && !a ? `<div data-block="keys" aria-label="${t('keysH')}">${[['−', 'minus'], ['/', 'frac'], [',', 'comma'], [';', 'semi']].map(([k, n]) => btn('key', k, k, `data-testid="key-${n}"`)).join('')}</div>` : '';
     const input = a && it.options ? `<p data-testid="yours">${t('yours')}: ${a.input === null ? '—' : optionLabel(a.input)}</p>` : it.options ? it.options.map((o, i) => btn('pick', optionLabel(o), i, `data-testid="option" ${a ? 'disabled' : ''}`)).join(' ')
-      : `<form data-form="answer"><input name="v" maxlength="40" autocomplete="off" inputmode="text" required ${a ? `disabled value="${esc(a.input)}"` : ''} data-testid="answer">${a ? '' : `<button>${t('check')}</button>`}</form>${keys}`;
+      : `<form data-form="answer"><input name="v" maxlength="40" autocomplete="off" inputmode="text" required aria-label="${t('yours')}" ${a ? `disabled value="${esc(a.input)}"` : ''} data-testid="answer">${a ? '' : `<button>${t('check')}</button>`}</form>${keys}`;
+    const sc = a ? 0 : scaf(it), shownSteps = sc ? `<div data-block="scaffold" data-testid="scaffold"><p><small>${t('scafH')}</small></p><ol>${it.steps.slice(0, sc).map(v => `<li>${fmt(tx(v))}</li>`).join('')}<li>…</li></ol></div>` : '';
     const hints = a ? '' : [run.hint >= 1 ? `<p>${fmt(tx(x.rule))}</p><p>${esc(lib(x.id))}</p>` : '', run.hint >= 2 && it.steps[0] ? `<p>${fmt(tx(it.steps[0]))}</p>` : ''].join('');
-    return `${head}${intro}${silent ? '' : `<p><small>${tx(x.name)}${it.kind ? ` · ${t('k_' + it.kind)}` : ''}</small></p>`}<p data-testid="question">${fmt(tx(it.q))}</p>${figure(it)}
+    return `${head}${intro}${silent ? '' : `<p><small>${tx(x.name)}${it.kind ? ` · ${t('k_' + it.kind)}` : ''}</small></p>`}<p data-testid="question">${fmt(tx(it.q))}</p>${altLang(it)}${figure(it)}
+      ${shownSteps}${a || silent || it.kind === 'check' ? '' : `<div data-block="conf" role="group" aria-label="${t('confQ')}"><small>${t('confQ')}</small> ${['sure', 'unsure'].map(c => btn('conf', t('conf_' + c), c, `data-testid="conf-${c}" aria-pressed="${run.conf === c}"`)).join(' ')}</div>`}
       <div data-block="answer" role="group" data-count="${it.options ? it.options.length : 0}">${input}</div>${hints}
-      ${a ? `<div data-block="result" data-ok="${a.ok}"><p role="status" data-testid="result"><strong>${t('resultH')}: ${a.ok ? t('right') : (it.kind === 'check' ? t('wrongShort') : `${t('wrong')} ${optionLabel(it.a)}`)}</strong>${it.kind === 'check' ? `<br>${t(it.a === 'yes' ? 'checkYes' : 'checkNo')}` : ''}</p></div>
+      ${a ? `<div data-block="result" data-ok="${a.ok}"><p role="status" data-testid="result"><strong>${t('resultH')}: ${a.ok ? t('right') : (it.kind === 'check' ? t('wrongShort') : `${t('wrong')} ${optionLabel(it.a)}`)}</strong>${it.kind === 'check' ? `<br>${t(it.a === 'yes' ? 'checkYes' : 'checkNo')}` : ''}${a.conf === 'sure' && !a.ok ? `<br><span data-testid="conf-note">${t('confWrong')}</span>` : a.conf === 'unsure' && a.ok ? `<br><span data-testid="conf-note">${t('confLucky')}</span>` : ''}</p></div>
         <div data-block="next">${btn('advance', t('next'), '', 'data-testid="next"')}</div>
         <div data-block="review">${a.ok ? solution(it) : review(it, x, a)}</div>`
       : `<div data-block="secondary">${silent ? '' : btn('hint', t('hint'))} ${btn('skip', t('dunno'), '', 'data-testid="skip"')}</div>`}
@@ -260,17 +309,46 @@
     const steps = [`${t('rule')}: ${fmt(tx(x.rule))}`, ...(why(x.id) ? [`${t('whyH')}: ${esc(why(x.id)[0])}`] : []), `${t('method')}: ${esc(lib(x.id))}`, ...it.steps.map(v => fmt(tx(v))), `${t('answerW')}: ${optionLabel(it.a)}`];
     const shown = Math.min(run.step + 1, steps.length);
     return `<section data-testid="review"><h2>${t('reviewT')}</h2>
-      ${a.input === null ? '' : `<p>${t('yours')}: ${a.input === 'yes' || a.input === 'no' ? optionLabel(a.input) : esc(a.input)}</p>`}
+      ${a.input === null ? '' : `<p>${t('yours')}: ${/^(yes|no|e:)/.test(String(a.input)) ? optionLabel(a.input) : esc(a.input)}</p>`}
       ${cause ? `<p><strong>${t('e_' + cause)}</strong></p>` : a.input === null ? '' : run.tag ? `<p>${t('tag_' + run.tag)}</p>` : `<p>${t('whereQ')} ${['read', 'rule', 'calc'].map(k => btn('tag', t('s_' + k), k)).join(' ')}</p>`}
       <ol>${steps.slice(0, shown).map(v => `<li>${v}</li>`).join('')}</ol>
       ${shown < steps.length ? btn('step', t('nextStep'), '', 'data-testid="step"') : ''}
       ${run.kind === 'exam' || run.kind === 'prove' ? '' : btn('twin', t('twin'), '', 'data-testid="twin"')}</section>`;
   }
 
-  const badges = () => { const m = masteredCount(), s = C.streak(S.days, today()); return [['b_first', m >= 1], ['b_five', m >= 5], ['b_fifteen', m >= 15], ['b_week', s >= 7], ['b_month', s >= 30], ['b_fix', S.fixed >= 10], ['b_boss', Object.keys(S.bosses).length >= 1], ['b_teach', Object.keys(S.notes).length >= 5]]; };
+  /* badges reward shown knowledge, never days in a row: mastery across strands and a mock better than the one before */
+  const badges = () => { const m = masteredCount(), strands = Object.keys(STRANDS).filter(sid => TOPICS.some(x => x.s === sid && S.topic[x.id]?.mastered)).length, ms = S.exams.filter(e => e.kind === 'prof' && e.max), up = ms.some((e, i) => i && e.score / e.max > ms[i - 1].score / ms[i - 1].max); return [['b_first', m >= 1], ['b_five', m >= 5], ['b_fifteen', m >= 15], ['b_strands', strands >= 3], ['b_mockUp', up], ['b_fix', S.fixed >= 10], ['b_boss', Object.keys(S.bosses).length >= 1], ['b_teach', Object.keys(S.notes).length >= 5]]; };
   const bossReady = g => { const core = TOPICS.filter(x => x.g === g && x.core && G[x.id]); return core.length && core.every(x => C.known(S, x.id)); };
 
   const topicBtn = id => btn('topic', tx(topic(id).name), id);
+  /* design: explanations and notes are tucked behind one collapsed "More" so screens stay clean */
+  const more = (html, label = t('moreInfo')) => (html.replace(/<[^>]*>|\s/g, '') ? `<details class="more"><summary>${label}</summary>${html}</details>` : '');
+  /* which plan topics were moved up because the last mocks lost points there */
+  const mockNote = () => {
+    if (!S.goal.includes('ent')) return '';
+    const miss = C.mockMissed(S), up = route().filter(x => miss.has(x.id)).slice(0, 5);
+    return up.length ? `<p data-testid="mock-up"><small>${t('mockUp')}: ${up.map(x => tx(x.name)).join(', ')}.</small></p>` : '';
+  };
+  /* profile mock scores out of 50, week by week, against the target */
+  const mockChart = () => {
+    const ms = S.exams.filter(e => e.kind === 'prof' && e.max).slice(-10);
+    if (!ms.length) return '';
+    const W = 320, H = 150, L = 26, B = 20, y = v => Math.round(H - B - (H - B - 8) * Math.min(50, v) / 50), x = i => Math.round(L + 18 + i * ((W - L - 44) / Math.max(1, ms.length - 1)));
+    const pts = ms.map((e, i) => [x(ms.length === 1 ? 0 : i), y(e.score / e.max * 50), Math.round(e.score / e.max * 50)]);
+    const grid = [0, 25, 50].map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="g"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('');
+    const dots = pts.map(([a, b, v], i) => `<circle cx="${a}" cy="${b}" r="4"/><text x="${a}" y="${b - 8}" text-anchor="middle">${v}</text><text x="${a}" y="${H - 4}" text-anchor="middle">${esc(ms[i].date.slice(5))}</text>`).join('');
+    const last = pts.at(-1)[2], gap = S.target - last;
+    return `<h2>${t('mockTrend')}</h2><svg class="mock-chart" data-testid="mock-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('mockTrend')}">${grid}<line x1="${L}" x2="${W}" y1="${y(S.target)}" y2="${y(S.target)}" class="goal"/><text x="${W - 2}" y="${y(S.target) - 4}" text-anchor="end" class="goal-t">${t('goalScore')} ${S.target}</text><polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}"/>${dots}</svg>
+      <p><small>${gap > 0 ? `${t('mockGap')}: ${gap}` : t('mockReached')}. ${t('mockScale')}</small></p>`;
+  };
+  /* says on what the hours in the plan are based: the learner's own speed or the fixed assumption */
+  const paceNote = rt => {
+    const sp = C.speed(S);
+    if (!sp.ok) return `<p data-testid="pace"><small>${t('paceAssume')} ${sp.n} / ${sp.need}.</small></p>`;
+    const r = sp.k, x = v => '×' + (S.ui === 'en' ? v.toFixed(1) : v.toFixed(1).replace('.', ',')), how = r > 1.05 ? `${t('paceSlower')}: ${x(r)}` : r < 0.95 ? `${t('paceFaster')}: ${x(1 / r)}` : t('paceSame');
+    const slow = rt.filter(x => sp.own[x.id] > r * 1.15).sort((a, b) => sp.own[b.id] - sp.own[a.id]).slice(0, 3);
+    return `<p data-testid="pace"><small>${t('paceOwn')}: ~${sp.sec} ${t('sec')} ${t('pacePerTask')}, ${t('acc').toLowerCase()} ${sp.acc}% (${sp.n} ${t('paceTasks')}). ${how}.${slow.length ? `<br>${t('paceSlow')}: ${slow.map(x => tx(topic(x.id).name)).join(', ')}.` : ''}</small></p>`;
+  };
   const stateOf = x => { const r = S.topic[x.id]; return r?.mastered ? (r.due <= today() ? '↻ ' : '') + t('mastered') : r?.assumed ? t('assumed') : r?.hist.length ? C.accuracy(r.hist) + '%' : ''; };
   const dueCards = () => Object.entries(S.topic).filter(([id, r]) => (r.hist.length || r.mastered) && G[id] && !(S.cards[id]?.due > today())).map(([id]) => id);
   const table = (head, rows) => `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -279,17 +357,10 @@
     const r = Ready.profile(S, today()), lit = Ready.literacy(S, today()), sp = Ready.speed(S), gains = Ready.gains(S, TOPICS, today()), why = Ready.causes(S);
     return `<section data-testid="ready"><h2>${t('readyH')}</h2>
       <p data-testid="ready-range"><strong>${r.low}–${r.high}</strong> / 50 · ${t('lit')}: ${lit.low}–${lit.high} / 10</p>
-      ${r.mocks ? `<p><small>${t('biasH')}: ${r.bias > 0 ? '+' : ''}${r.bias.toFixed(1)}</small></p>` : ''}<p><small>${t('readyHow')}: ${t('bySrcT')} ${r.topics.toFixed(0)}${r.mock !== null ? `, ${t('bySrcM')} ${r.mock.toFixed(0)} (${r.mocks})` : `, ${t('noMock')}`}</small></p>
       ${r.gap ? `<p data-testid="gap">${t(r.gap < 0 ? 'gapLow' : 'gapHigh')}</p>${why.length ? `<ul>${why.map(c => `<li>${t(c)}</li>`).join('')}</ul>` : ''}` : ''}
       <p data-testid="speed">${t('speedH')}: ${sp.share === null ? t('speedNone') : sp.share + '%'}${sp.slow.length ? `<br><small>${t('slowH')}</small></p><ul>${sp.slow.map(x => `<li>${topicBtn(x.id)} ${x.avg} ${t('sec')}</li>`).join('')}</ul>` : '</p>'}
       ${gains.length ? `<p>${t('gainsH')}</p><ol>${gains.map(g => `<li>${topicBtn(g.id)}</li>`).join('')}</ol>` : ''}
-      <p><small>${t('readyNote')}</small></p></section>`;
-  };
-  /* the mock exam must be easy to find: its own card on the first screen, with the weekly rhythm */
-  const mockCard = () => {
-    const last = S.exams.filter(e => e.kind === 'prof').at(-1), age = last ? C.daysBetween(last.date, today()) : null, dueNow = age === null || age >= 7;
-    return `<div data-block="mock" data-testid="mock-card"><h2>${t('mockH')}</h2><p>${t('mockWhat')}</p><p><small>${last ? `${t('lastMock')}: ${last.score}/${last.max} (${last.date})` : t('mockNone')}</small></p>
-      <p>${btn('exam', t('mockGo'), 'prof', `data-testid="mock-go" ${dueNow ? 'data-due="true"' : ''}`)} ${btn('nav', t('mockWhere'), 'exam')}</p></div>`;
+      ${more(`${r.mocks ? `<p><small>${t('biasH')}: ${r.bias > 0 ? '+' : ''}${r.bias.toFixed(1)}</small></p>` : ''}<p><small>${t('readyHow')}: ${t('bySrcT')} ${r.topics.toFixed(0)}${r.mock !== null ? `, ${t('bySrcM')} ${r.mock.toFixed(0)} (${r.mocks})` : `, ${t('noMock')}`}</small></p><p><small>${t('readyNote')}</small></p>`)}</section>`;
   };
   /* what the same weeks would buy at other daily times: the learner moves the dial, sees the effect */
   function whatIf() {
@@ -298,6 +369,13 @@
     const dd = [3, 5, 7], mm = [...new Set([15, 30, 45, 60, 90, S.minutes])].sort((a, b) => a - b);
     return `<h2>${t('whatH')}</h2><p><small>${t(ent ? 'whatTipE' : 'whatTip')}</small></p>${table([t('minPerDay'), ...dd.map(d => `${d} ${t('dpw')}`)], mm.map(m => [m === S.minutes ? `<strong>${m}</strong>` : m, ...dd.map(d => (m === S.minutes && d === S.perWeek ? `<strong>${cell(m, d)}</strong>` : cell(m, d)))]))}`;
   }
+  /* how well confidence matches results: "sure" should be right far more often than "unsure" */
+  const calibBlock = () => {
+    const c = S.calib, pc = x => (x.n ? Math.round(100 * x.ok / x.n) + '%' : '—');
+    if (c.sure.n + c.unsure.n < 5) return '';
+    const over = c.sure.n >= 5 && c.sure.ok / c.sure.n < 0.8, under = c.unsure.n >= 5 && c.unsure.ok / c.unsure.n > 0.8;
+    return `<h2>${t('calibT')}</h2><p data-testid="calib">${t('conf_sure')}: ${t('rightW')} ${pc(c.sure)} (${c.sure.n})<br>${t('conf_unsure')}: ${t('rightW')} ${pc(c.unsure)} (${c.unsure.n})</p>${over ? `<p><small>${t('calibOver')}</small></p>` : under ? `<p><small>${t('calibUnder')}</small></p>` : ''}`;
+  };
   const Views = {
     /* a map of the whole app: what each tab is for, where the mock exam is, how a topic gets mastered */
     help() {
@@ -313,16 +391,15 @@
       const msg = doneToday ? 'm_done' : !lastDay() ? 'm_new' : away() >= 3 ? 'm_back' : due().length ? 'm_due' : 'm_go';
       const pace = pr && (pr.gap < 0 ? `${t('behind')} ${-pr.gap}` : pr.gap > 0 ? `${t('ahead')} ${pr.gap}` : t('onTrack'));
       const lastTest = S.diag.at(-1), weeklyDue = masteredCount() >= 2 && (!S.lastCheck || C.daysBetween(S.lastCheck, today()) >= 7);
-      return `<section class="hero">${sprout()}<div><h1>${esc(S.name)}: ${rankName()}</h1><p>${t(msg)}</p></div></section>${S.why ? `<blockquote>${esc(S.why)}</blockquote>` : ''}
+      return `<section class="hero">${sprout()}<div><h1>${esc(S.name)}: ${rankName()}</h1><p>${t(msg)}</p></div></section>
+        ${S.deadline < today() ? `<div data-block="tip" data-testid="deadline-past"><p>${t('deadlinePast')}</p><p>${btn('setup', t('changeDate'), '', 'data-testid="change-date"')}</p></div>` : ''}
+        ${late() ? `<div data-block="tip" data-testid="late"><p>${t('lateNight')}</p></div>` : ''}
         <div data-block="start">${btn('daily', t(away() >= 3 ? 'comeback' : 'start'), '', 'data-testid="start"')} ${btn('quick', t('quick'), '', 'data-testid="quick"')}</div>
-        <p><small>${t('todayWhat')}</small></p>
-        ${S.helped ? '' : `<div data-block="tip" data-testid="first-tip"><p>${t('firstTip')}</p><p>${btn('nav', t('help'), 'help', 'data-testid="tip-help"')}</p></div>`}
         <section class="card status">
         ${pr ? `<p class="pace" data-pace="${pr.gap < 0 ? 'behind' : pr.gap > 0 ? 'ahead' : 'ok'}">${pace}<br><small>${t('planDone')}: ${pr.done}/${pr.total}</small><br><progress max="100" value="${pr.pct}"></progress></p>` : ''}
         <p class="goal-day">${t('todayDone')}: ${d.n} / ${Math.round(d.sec / 60)} (${S.minutes})<br><progress max="${S.minutes}" value="${Math.min(S.minutes, Math.round(d.sec / 60))}"></progress></p>
         ${path[0] ? `<p class="next-topic">${topicBtn(path[0].id)}${gain(path[0])}</p>` : ''}
-        <p class="chips"><span>🔥 ${t('streak')}: ${C.streak(S.days, today())}</span> <span>★ ${t('xp')}: ${S.xp}</span></p></section>
-        ${S.goal.includes('ent') ? mockCard() : ''}
+        <p class="chips"><span data-testid="week-days">${t('weekDays')}: ${C.weekDays(S.days, today())} / ${S.perWeek}</span> <span data-testid="mastered-n">${t('masteredN')}: ${masteredCount()}</span></p></section>
         ${weeklyDue ? `<p>${btn('weekly', t('weekly'))}</p>` : ''}
         ${lastTest && C.daysBetween(lastTest.date, today()) >= 30 ? `<p>${btn('placement', t('retest'))}</p>` : ''}
         <p class="pair">${btn('nav', `${t('cards')} (${dueCards().length})`, 'cards', 'data-testid="cards"')} ${btn('nav', `${t('errors')} (${S.mistakes.length})`, 'errors')}</p>`;
@@ -338,37 +415,37 @@
       const grades = [...new Set(TOPICS.map(x => x.g))].sort((a, b) => a - b), g = view.g || Math.min(12, Math.max(4, S.grade)), rec = new Set(route().slice(0, 3).map(x => x.id));
       return `<h1>${t('lib')}</h1><p class="grades">${grades.map(n => btn('grade', n === 12 ? t('g_uni') : String(n), n, `data-testid="grade-${n}" ${n === g ? 'aria-current="true"' : ''}`)).join(' ')}</p>
         ${Object.entries(STRANDS).map(([sid, name]) => { const list = TOPICS.filter(x => x.g === g && x.s === sid); return list.length ? `<h2>${tx(name)}</h2><ul class="path">${list.map(x => `<li data-state="${mapState(x, rec)}" ${coreIds().has(x.id) ? 'data-core="true"' : ''}>${btn('topic', tx(x.name), x.id, `data-testid="topic-${x.id}"`)} <small>${[coreIds().has(x.id) ? t('core') : '', stateOf(x)].filter(Boolean).join(', ')}</small></li>`).join('')}</ul>` : ''; }).join('')}
-        <h2>${t('principles')}</h2><ol>${[1, 2, 3, 4, 5].map(i => `<li>${t('p' + i)}</li>`).join('')}</ol>`;
+        ${more(`<h2>${t('principles')}</h2><ol>${[1, 2, 3, 4, 5].map(i => `<li>${t('p' + i)}</li>`).join('')}</ol>`)}`;
     },
     topic() {
       const x = topic(view.id), gap = C.rootGap(S, TOPICS, x.id), seed = view.seed || 1;
-      const examples = Gen.kinds(x.id).filter(k => k !== 'check').map((k, i) => { const r = seeded(seed * 10 + i + 1); return { ...(k === 'calc' ? G[x.id](r) : Gen.V[x.id][k](r)), kind: k }; });
+      const examples = Gen.kinds(x.id).filter(k => k !== 'check').map((k, i) => { const r = seeded(seed * 10 + i + 1); return { ...window.Tidy.tidy(k === 'calc' ? G[x.id](r) : Gen.V[x.id][k](r)), kind: k }; });
       const kinds = [...new Set(examples.flatMap(e => e.wrong.map(w => w[1])))].filter(k => I18N.has('e_' + k));
       return `<h1>${tx(x.name)}</h1><p><small>${[coreIds().has(x.id) ? t('core') : '', stateOf(x)].filter(Boolean).join(', ')}</small></p>
         ${x.need.length ? `<p>${t('needs')} ${x.need.map(topicBtn).join(' ')}</p>` : ''}
         ${gap ? `<p>${t('rootGap')} ${topicBtn(gap)}</p>` : ''}
-        <h2>${t('rule')}</h2><p>${fmt(tx(x.rule))}</p><h2>${t('simple')}</h2><p>${esc(tx(x.simple))}</p>${why(x.id) ? `<h2>${t('whyH')}</h2><p data-testid="why">${esc(why(x.id)[0])}</p><p><small>${t('trapH')}: ${esc(why(x.id)[1])}</small></p>` : ''}
+        <h2>${t('rule')}</h2><p>${fmt(tx(x.rule))}</p><h2>${t('simple')}</h2><p>${esc(tx(x.simple))}</p>
         <h2>${t('method')}</h2><p>${esc(lib(x.id))}</p>
         <h2>${t('example')}</h2><ol>${examples.map(e => `<li><p><small>${t('k_' + e.kind)}</small><br>${fmt(tx(e.q))}</p>${figure(e)}<details><summary>${t('solution')}</summary>${e.steps.map(v => `<p>${fmt(tx(v))}</p>`).join('')}<p>= ${fmt(e.a)}</p></details></li>`).join('')}</ol>
         ${btn('examples', t('more'), seed + 1)}
+        <p>${btn('practise', t('practise'), x.id, 'data-testid="practise"')} ${C.known(S, x.id) ? '' : btn('prove', t('prove'), x.id, 'data-testid="prove"')}</p>
+        ${more(`${why(x.id) ? `<h2>${t('whyH')}</h2><p data-testid="why">${esc(why(x.id)[0])}</p><p><small>${t('trapH')}: ${esc(why(x.id)[1])}</small></p>` : ''}
         ${kinds.length ? `<h2>${t('pitfalls')}</h2><ul>${kinds.map(k => `<li>${t('e_' + k)}</li>`).join('')}</ul>` : ''}
         <h2>${t('use')}</h2><p>${esc(lib(x.id, 'use'))}</p>
-        <p>${btn('practise', t('practise'), x.id, 'data-testid="practise"')} ${C.known(S, x.id) ? '' : btn('prove', t('prove'), x.id, 'data-testid="prove"')}</p>
-        <form data-form="note">${field(t('explain'), `<textarea name="note" rows="3">${esc(S.notes[x.id] || '')}</textarea>`)}<button>${t('save')}</button></form>`;
+        <form data-form="note">${field(t('explain'), `<textarea name="note" rows="3">${esc(S.notes[x.id] || '')}</textarea>`)}<button>${t('save')}</button></form>`)}`;
     },
     planTab() {
       const p = C.plan(S, route(), today()), f = C.forecast(S, route(), today());
       const hidden = focused().hidden;
       const ent = S.goal.includes('ent'), known = knownIds(), now = Value.score(known), then = Value.score([...known, ...p.weeks.flatMap(w => w.ids)]), need = ent && Value.toTarget(fullRoute(), known, S.target);
-      const value = ent ? `<h2>${t('valueH')}</h2><p data-testid="value">${t('covNow')}: ${now.profile}/50 · ${t('lit')}: ${now.literacy}/10<br>${t('covPlan')}: ${then.profile}/50 · ${t('lit')}: ${then.literacy}/10<br>${t('forTarget')} ${S.target}: ${need.topics} ${t('topicsN')}, ~${need.hours} ${t('hrs')}${need.reachable ? '' : ` (${t('notReach')})`}</p><p><small>${t('covNote')}</small></p>` : '';
+      const value = ent ? `<h2>${t('valueH')}</h2><p data-testid="value">${t('covNow')}: ${now.profile}/50<br>${t('lit')}: ${now.literacy}/10<br>${t('covPlan')}: ${then.profile}/50<br>${t('lit')}: ${then.literacy}/10<br>${t('forTarget')} ${S.target}: ${need.topics} ${t('topicsN')}, ~${need.hours} ${t('hrs')}${need.reachable ? '' : ` (${t('notReach')})`}</p>` : '';
       return `<h1>${t('planTab')}</h1><p>${t('deadline')}: ${S.deadline} · ${S.minutes} × ${S.perWeek}</p>
-        <p>${t('fNeed')}: ${f.need} · ${t('fHave')}: ${f.have}${p.left.length && f.minutesNeeded ? `<br>${t('fMore')} ${f.minutesNeeded}` : ''}</p>${f.days < 21 && f.need > f.have * 2 ? `<p><strong>${t('deadlineTight')}</strong></p>` : ''}<p><small>${t('fNote')}</small></p>${value}
-        ${whatIf()}
-        ${p.reserve ? `<p>${t('reserve')}</p>` : ''}
+        <p>${t('fNeed')}: ${f.need} · ${t('fHave')}: ${f.have}${p.left.length && f.minutesNeeded ? `<br>${t('fMore')} ${f.minutesNeeded}` : ''}</p>${f.days < 21 && f.need > f.have * 2 ? `<p><strong>${t('deadlineTight')}</strong></p>` : ''}${value}
         ${p.weeks.map((w, i) => `<details ${i ? '' : 'open'}><summary>${t('week')} ${i + 1} (${w.from})</summary><ul>${w.ids.map(id => `<li>${topicBtn(id)}</li>`).join('') || `<li>${t('cont')}</li>`}</ul></details>`).join('')}
-        ${p.left.length ? `<h2>${t('notFit')} ${p.left.length}</h2><p>${t('notFitTip')}</p><ul>${p.left.map(id => `<li>${topicBtn(id)}</li>`).join('')}</ul>` : ''}
-        ${hidden.length ? `<details data-testid="hidden"><summary>${t('hiddenH')} ${hidden.length}</summary><p>${t('hiddenTip')}</p><ul>${hidden.map(x => `<li>${topicBtn(x.id)}</li>`).join('')}</ul></details>` : ''}
-        <p>${btn('replan', t('replan'))} ${btn('setup', t('setup'))}</p>`;
+        ${p.left.length ? `<h2>${t('notFit')} ${p.left.length}</h2><ul>${p.left.map(id => `<li>${topicBtn(id)}</li>`).join('')}</ul>` : ''}
+        ${hidden.length ? `<details data-testid="hidden"><summary>${t('hiddenH')} ${hidden.length}</summary><ul>${hidden.map(x => `<li>${topicBtn(x.id)}</li>`).join('')}</ul></details>` : ''}
+        <p>${btn('replan', t('replan'))} ${btn('setup', t('setup'))}</p>
+        ${more(`${whatIf()}${p.reserve ? `<p>${t('reserve')}</p>` : ''}${paceNote(route())}${mockNote()}<p><small>${t('fNote')}</small></p>${ent ? `<p><small>${t('covNote')}</small></p>` : ''}${p.left.length ? `<p><small>${t('notFitTip')}</small></p>` : ''}${hidden.length ? `<p><small>${t('hiddenTip')}</small></p>` : ''}`)}`;
     },
     /* the learner's own view first: what was done, what it is worth, how far from the goal. Sharing comes last. */
     week() {
@@ -381,9 +458,9 @@
       return `<h1>${t('weekH')}</h1><p data-testid="week-msg">${t(msg)}${delta > 0 ? ` +${delta}%` : ''}</p>
         ${table(['', t('thisWeek'), t('prevWeek')], [[t('tasksN'), cur.n, prev.n], [t('acc'), pc(cur.ok, cur.n), pc(prev.ok, prev.n)], [t('minTotal'), Math.round(cur.sec / 60), Math.round(prev.sec / 60)], [t('daysStudied'), cur.d + '/7', prev.d + '/7']])}
         <h2>${t('newTopics')}: ${newTopics.length}</h2><ul>${newTopics.map(x => `<li>${tx(x.name)}</li>`).join('') || `<li>${t('none')}</li>`}</ul>
-        ${ent ? `<h2>${t('untH')}</h2>${readyBlock()}<p>${t('goalScore')}: ${S.target}${last ? `<br>${t('lastMock')}: ${last.score}/${last.max} (${last.date})` : ''}</p><p><small>${t('covNow')}: ${score.profile}/50 · ${t('lit')}: ${score.literacy}/10. ${t('covNote')}</small></p>` : ''}
+        ${ent ? `<h2>${t('untH')}</h2>${readyBlock()}<p>${t('goalScore')}: ${S.target}${last ? `<br>${t('lastMock')}: ${last.score}/${last.max} (${last.date})` : ''}<br>${t('covNow')}: ${score.profile}/50 · ${t('lit')}: ${score.literacy}/10</p>` : ''}
         <p>${btn('nav', t('toPlan'), 'planTab')}</p>
-        <p>${btn('nav', t('calibH'), 'calib', 'data-testid="to-calib"')}</p><h2>${t('shareH')}</h2><p><small>${t('shareTip')}</small></p><p>${btn('report', t('share'))}</p>`;
+        <p>${btn('nav', t('calibH'), 'calib', 'data-testid="to-calib"')}</p><p>${btn('report', t('share'))}</p>`;
     },
     /* plain text the learner can copy and send for tuning the assessment; no name inside */
     calib() {
@@ -398,52 +475,77 @@
     },
     errors() {
       return `<h1>${t('errors')}</h1>${S.mistakes.length ? `<ul>${S.mistakes.map(id => `<li>${topicBtn(id)}</li>`).join('')}</ul>${btn('fix', t('fixAll'))}` : `<p>${t('none')}</p>`}
-        <h2>${t('errTop')}</h2><ul>${Object.entries(S.errKinds).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `<li>${esc(I18N.has('e_' + k) ? t('e_' + k) : k)} (${Number(n)})</li>`).join('') || `<li>${t('none')}</li>`}</ul><ul>${Object.entries(S.selfErr).map(([k, n]) => `<li>${esc(I18N.has('s_' + k) ? t('s_' + k) : k)}: ${Number(n)}</li>`).join('')}</ul><p>${btn('nav', t('finish'), 'today')}</p>`;
+        <p>${btn('traps', t('trapsGo'), '', 'data-testid="traps"')}</p><h2>${t('errTop')}</h2><ul>${Object.entries(S.errKinds).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `<li>${esc(I18N.has('e_' + k) ? t('e_' + k) : k)} (${Number(n)})</li>`).join('') || `<li>${t('none')}</li>`}</ul><ul>${Object.entries(S.selfErr).map(([k, n]) => `<li>${esc(I18N.has('s_' + k) ? t('s_' + k) : k)}: ${Number(n)}</li>`).join('')}</ul><p>${btn('nav', t('finish'), 'today')}</p>`;
     },
     exam() {
-      return `<h1>${t('exam')}</h1><p>${t('examNote')}</p><details data-testid="rules"><summary>${t('tacticsH')}</summary><ol>${[1, 2, 3, 4].map(i => `<li>${t('tr' + i)}</li>`).join('')}</ol></details><p>${btn('exam', t('lit'), 'lit', 'data-testid="exam-lit"')}</p><p>${btn('exam', t('prof'), 'prof', 'data-testid="exam-prof"')}</p>
-        <h2>${t('exams')}</h2><ul>${S.exams.slice(-8).reverse().map(e => `<li>${esc(e.date)}: ${Number(e.score)}/${Number(e.max)}</li>`).join('') || `<li>${t('none')}</li>`}</ul>
-        <h2>${t('bosses')}</h2><ul>${GRADES.map(g => `<li>${g === 12 ? t('g_uni') : g}: ${S.bosses[g] ? t('won') : bossReady(g) ? btn('boss', t('fight'), g) : t('locked')}</li>`).join('')}</ul>`;
+      return `<h1>${t('exam')}</h1><details data-testid="rules"><summary>${t('tacticsH')}</summary><ol>${[1, 2, 3, 4].map(i => `<li>${t('tr' + i)}</li>`).join('')}</ol></details><p>${btn('exam', t('lit'), 'lit', 'data-testid="exam-lit"')}</p><p>${btn('exam', t('prof'), 'prof', `data-testid="exam-prof" ${mockDue() ? 'data-due="true"' : ''}`)}</p>
+        ${S.goal.includes('ent') ? mockChart() : ''}<h2>${t('exams')}</h2><ul>${S.exams.slice(-8).reverse().map(e => `<li>${esc(e.date)}: ${Number(e.score)}/${Number(e.max)}</li>`).join('') || `<li>${t('none')}</li>`}</ul>
+        <h2>${t('bosses')}</h2><ul>${GRADES.map(g => `<li>${g === 12 ? t('g_uni') : g}: ${S.bosses[g] ? t('won') : bossReady(g) ? btn('boss', t('fight'), g) : t('locked')}</li>`).join('')}</ul>
+        ${more(`<p>${t('examNote')}</p>`)}`;
     },
     progress() {
-      const s = C.stats(S, today()), r = C.rank(S.xp), w = weak().slice(0, 5), max = Math.max(1, ...s.days.map(d => d.n)), pc = v => (v === null ? '—' : v + '%');
-      return `<h1>${t('progress')}</h1><section class="hero">${sprout()}<div><h2>${esc(S.name)}: ${rankName()}, ${t('rank')} ${r}</h2><progress max="${50 * r * r - 50 * (r - 1) ** 2}" value="${S.xp - 50 * (r - 1) ** 2}"></progress></div></section>
-        ${table(['', ''], [[t('tasksN'), s.tasks], [t('acc'), pc(s.accuracy)], [t('minTotal'), s.minutes], [t('retention'), pc(s.retention)], [t('hintShare'), pc(s.hints)], [t('streak'), C.streak(S.days, today())]])}
-        <h2>${t('last14')}</h2><div class="chart" role="img" aria-label="${t('last14')}">${s.days.map(d => `<div class="bar" title="${d.date}: ${d.n} ${t('tasksN')}, ${t('acc')} ${d.n ? Math.round(100 * d.ok / d.n) + '%' : '—'}"><span class="n">${d.n || ''}</span><span class="col" style="height:${Math.round(100 * d.n / max)}%"><span class="ok" style="height:${d.n ? Math.round(100 * d.ok / d.n) : 0}%"></span></span><span class="d">${d.date.slice(8)}</span></div>`).join('')}</div><p class="legend"><small><span class="sw all"></span> ${t('tasksN')} <span class="sw ok"></span> ${t('right').replace('!', '')}</small></p>
+      const s = C.stats(S, today()), m = masteredCount(), st = C.stage(m), lo = C.STAGES[st], hi = C.STAGES[st + 1], w = weak().slice(0, 5), max = Math.max(1, ...s.days.map(d => d.n)), pc = v => (v === null ? '—' : v + '%');
+      return `<h1>${t('progress')}</h1><section class="hero">${sprout()}<div><h2>${esc(S.name)}: ${rankName()}</h2><p><small>${t('masteredN')}: ${m}${hi ? ` · ${t('nextStage')}: ${hi - m}` : ''}</small></p>${hi ? `<progress max="${hi - lo}" value="${m - lo}"></progress>` : ''}</div></section>
+        ${table(['', ''], [[t('tasksN'), s.tasks], [t('acc'), pc(s.accuracy)], [t('minTotal'), s.minutes], [t('retention'), pc(s.retention)], [t('hintShare'), pc(s.hints)], [t('weekDays'), `${C.weekDays(S.days, today())} / ${S.perWeek}`]])}
+        ${calibBlock()}<h2>${t('last14')}</h2><div class="chart" role="img" aria-label="${t('last14')}">${s.days.map(d => `<div class="bar" title="${d.date}: ${d.n} ${t('tasksN')}, ${t('acc')} ${d.n ? Math.round(100 * d.ok / d.n) + '%' : '—'}"><span class="n">${d.n || ''}</span><span class="col" style="height:${Math.round(100 * d.n / max)}%"><span class="ok" style="height:${d.n ? Math.round(100 * d.ok / d.n) : 0}%"></span></span><span class="d">${d.date.slice(8)}</span></div>`).join('')}</div><p class="legend"><small><span class="sw all"></span> ${t('tasksN')} <span class="sw ok"></span> ${t('right').replace('!', '')}</small></p>
         <h2>${t('byStrand')}</h2>${Object.entries(STRANDS).map(([id, name]) => { const all = TOPICS.filter(x => x.s === id), n = all.filter(x => S.topic[x.id]?.mastered).length; return `<p>${tx(name)}: ${n}/${all.length}<br><progress max="${all.length}" value="${n}"></progress></p>`; }).join('')}
         <h2>${t('weak')}</h2><ul>${w.length ? w.map(id => `<li>${topicBtn(id)} ${C.accuracy(S.topic[id].hist)}%</li>`).join('') : `<li>${t('none')}</li>`}</ul>
         <h2>${t('levels')}</h2><ul>${S.diag.map(d => `<li>${esc(d.date)}: ${d.level ? Number(d.level) : t('below')}</li>`).join('') || `<li>${t('none')}</li>`}</ul>
         <h2>${t('badges')}</h2><ul>${badges().map(([id, got]) => `<li data-got="${got}">${got ? '🏅' : '🔒'} ${t(id)}</li>`).join('')}</ul>
         <p>${btn('nav', t('weekH'), 'week', 'data-testid="to-week"')}</p>
+        <details class="more" data-testid="settings"><summary>${t('settingsH')}</summary>
+        <p>${btn('nav', t('help'), 'help', 'data-testid="nav-help"')}</p>
         <p>${btn('setup', t('setup'))} ${btn('placement', t('test'), '', 'data-testid="retake"')}</p><p>${LANGS.map(l => btn('lang', l.toUpperCase(), l)).join(' ')}</p>
         <h2>${t('links')}</h2><ul>${S.links.map((u, i) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a> ${btn('unlink', t('del'), i)}</li>`).join('')}</ul>
         <form data-form="link"><input name="url" type="url" placeholder="https://" required><button>${t('add')}</button></form>
-        <p>${btn('alarm', t('alarm'))} ${btn('export', t('exp'))}</p><p><label>${t('imp')} <input type="file" accept=".json" data-import></label></p>`;
+        <p>${btn('alarm', t('alarm'))} ${btn('export', t('exp'))}</p><p><label>${t('imp')} <input type="file" accept=".json" data-import></label></p></details>`;
     }
   };
 
   function download(name, text, type) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+  /* time on the current task against the 2-minute norm of the ENT specification; after 3 minutes the app suggests deferring it */
+  const NORM = 120, SKIP_AT = 180;
+  const taskSec = () => { const it = run && run.items[run.i]; return it ? (it.sec || 0) + (Date.now() - run.at) / 1000 : 0; };
+  const mmss = v => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, '0')}`;
+  const taskClock = () => `${t('thisTask')} ${mmss(taskSec())} / ${mmss(NORM)}`;
+  /* daily study reminder, only inside the Android app (Capacitor Local Notifications). Rescheduled at every start, so the text names the current topic */
+  const LN = () => (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) || null;
+  async function syncReminder(ask) {
+    const ln = LN(); if (!ln || !S.ready && !ask) return;
+    try {
+      const perm = ask ? await ln.requestPermissions() : await ln.checkPermissions();
+      if (perm.display !== 'granted') return;
+      await ln.cancel({ notifications: [{ id: 1 }] });
+      if (S.remind === false || !/^\d\d:\d\d$/.test(S.alarmAt)) return;
+      const [hour, minute] = S.alarmAt.split(':').map(Number), next = route()[0];
+      await ln.schedule({ notifications: [{ id: 1, title: 'Matesha', body: `${t('remindBody')} ${S.minutes} ${t('minShort')}${next ? ` · ${tx(next.name)}` : ''}`, schedule: { on: { hour, minute }, allowWhileIdle: true }, smallIcon: 'ic_stat_icon', iconColor: '#3b5bdb' }] });
+    } catch (e) { /* a missing permission or plugin must never break the app */ }
+  }
+  const clock = () => { const s = Math.max(0, Math.round((run.end - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   function startExam(kind) {
     // one task per theme of the maths literacy specification
     const lit = [['logic', 'rev'], ['linear', 'word'], ['charts', 'word'], ['median', 'calc'], ['prob', 'word'], ['linfun', 'word'], ['pattern', 'word'], ['rect', 'word'], ['charts', 'graph'], ['surface', 'word']];
     const prof = TOPICS.filter(x => x.g >= 7 && x.g <= 11).map(x => x.id);
-    const items = kind === 'lit' ? lit.map(([id, k]) => { const task = window.Tidy.tidy(k === 'calc' ? G[id](Math.random) : Gen.V[id][k](Math.random)); return { ...task, id, type: 'choice', options: options(task, 5, Math.random) }; }) : Exam.profile(Math.random, prof).map(it => window.Tidy.tidy(it));
+    const items = kind === 'lit' ? lit.map(([id, k]) => { const task = window.Tidy.tidy(k === 'calc' ? G[id](Math.random) : Gen.V[id][k](Math.random)); return { ...task, id, type: 'choice', options: options(task, 5, Math.random) }; }) : Exam.profile(Math.random, prof, S.exams.filter(e => e.kind === 'prof').at(-1)?.ctx).map(it => window.Tidy.tidy(it));
     const end = Date.now() + (kind === 'lit' ? 20 : 80) * 60000;
-    startRun('exam', items, { exam: kind });
-    const tick = () => { const s = Math.max(0, Math.round((end - Date.now()) / 1000)), el = document.getElementById('clock'); if (el) el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (!s) finish(); };
+    startRun('exam', items, { exam: kind, end });
+    const tick = () => { const el = document.getElementById('clock'); if (el) el.textContent = clock(); const tc = document.getElementById('taskclock'), sn = document.getElementById('skipnudge'), ts = taskSec(); if (tc) { tc.textContent = taskClock(); tc.dataset.over = ts > SKIP_AT ? 'skip' : ts > NORM ? 'warn' : ''; } if (sn) sn.hidden = ts <= SKIP_AT; if (run.end <= Date.now()) finish(); };
     tick(); timer = setInterval(tick, 1000);
   }
 
   const actions = {
     // (sharing text now starts with the week summary)
-    lang: a => { S.ui = a; save(); render(); }, nav: a => go(a), daily: startDaily, placement: startPlacement, setup: () => { S.ready = false; render(); },
+    lang: a => { S.ui = a; save(); render(); }, nav: a => go(a), daily: startDaily, placement: startPlacement, setup: () => { S.ready = false; render(); }, cancelSetup: () => { S.ready = true; render(); },
     quick: startQuick,
     later: () => { const [it] = run.items.splice(run.i, 1); it.sec = (it.sec || 0) + (Date.now() - run.at) / 1000; run.items.push(it); run.at = Date.now(); render(); },
-    pick: a => submit(run.items[run.i].options[+a]), skip: () => submit(null), advance, hint: () => { run.hint++; render(); },
+    pick: a => { if (Date.now() - run.at > 350) submit(run.items[run.i].options[+a]); }, skip: () => { if (Date.now() - run.at > 350) submit(null); }, advance, hint: () => { run.hint++; render(); }, alt: () => { if (run) { run.alt = true; render(); } } /* stays on for the rest of the session */, conf: c => { if (run && !run.done && ['sure', 'unsure'].includes(c)) { run.conf = run.conf === c ? null : c; render(); } },
     grade: a => go('lib', { g: +a }), examples: a => { view.seed = +a; render(); }, flip: () => { view.open = true; render(); },
-    card: a => { const id = dueCards()[0], box = a === '1' ? Math.min((S.cards[id]?.box ?? -1) + 1, 4) : 0; S.cards[id] = { box, due: a === '1' ? C.addDays(today(), C.INTERVALS[box]) : C.addDays(today(), 1) }; save(); go('cards'); },
+    card: a => { const id = dueCards()[0]; if (a === '1' && G[id]) return startRun('cardcheck', [typed(id)], { card: id }); setCard(id, a === '1'); go('cards'); },
+    traps: () => { const ids = trapIds(), list = ids.length ? ids : TOPICS.filter(x => playable(x.id) && window.Traps.can(x.id, hasErr)).map(x => x.id).slice(0, 10), items = [];
+      for (let i = 0; items.length < 10 && i < 40; i++) { const tr = trap(list[i % list.length]); if (tr) items.push(tr); }
+      if (items.length) startRun('practice', items); },
     fix: () => startRun('practice', cycle(S.mistakes.slice(0, 10), Math.min(10, S.mistakes.length), { fix: true })),
     extra: () => { const id = route()[0]?.id; if (id) startRun('practice', cycle([id], 8), { lesson: id }); },
     weekly: () => startRun('weekly', cycle(Object.keys(S.topic).filter(id => G[id] && (S.topic[id].mastered || S.topic[id].hist.length)).sort(() => Math.random() - .5), 15)),
@@ -451,9 +553,9 @@
     replan: () => { savePlan(); render(); }, key: k => { const el = $app.querySelector('[name=v]'); if (el) { el.value += k; el.focus(); } },
     step: () => { run.step++; render(); }, tag: k => { run.tag = k; S.selfErr[k] = (S.selfErr[k] || 0) + 1; save(); render(); },
     // the same kind of task with new numbers, right after this one
-    twin: () => { const it = run.items[run.i], make2 = it.kind === 'calc' || !it.kind ? G[it.id] : it.kind === 'check' ? r => Gen.check(it.id, r) : Gen.V[it.id][it.kind]; const task = make2(Math.random); if (task.type === 'choice' && !task.options) task.options = options(task, 4, Math.random);
+    twin: () => { const it = run.items[run.i]; if (it.kind === 'trap') { const tr = trap(it.id); if (tr) run.items.splice(run.i + 1, 0, tr); return advance(); } const make2 = it.kind === 'calc' || !it.kind ? G[it.id] : it.kind === 'check' ? r => Gen.check(it.id, r) : Gen.V[it.id][it.kind]; const task = window.Tidy.tidy(make2(Math.random)); if (task.type === 'choice' && !task.options) task.options = options(task, 4, Math.random);
       run.items.splice(run.i + 1, 0, { ...task, id: it.id, kind: it.kind || 'calc' }); advance(); },
-    prove: a => startRun('prove', Array.from({ length: 5 }, (_, i) => { const k = ['calc', 'word', 'rev', 'calc', 'graph'][i], have = Gen.kinds(a).includes(k) ? k : 'calc'; const task = have === 'calc' ? G[a](Math.random) : Gen.V[a][have](Math.random); if (task.type === 'choice') task.options = options(task, 4, Math.random); return { ...task, id: a, kind: have }; }), { topic: a }),
+    prove: a => startRun('prove', Array.from({ length: 5 }, (_, i) => { const k = ['calc', 'word', 'rev', 'calc', 'graph'][i], have = Gen.kinds(a).includes(k) ? k : 'calc'; const task = window.Tidy.tidy(have === 'calc' ? G[a](Math.random) : Gen.V[a][have](Math.random)); if (task.type === 'choice') task.options = options(task, 4, Math.random); return { ...task, id: a, kind: have }; }), { topic: a }),
     topic: a => go('topic', { id: a }), practise: a => startRun('practice', cycle([a], 8), { lesson: a }),
     exam: startExam, boss: a => { const ids = TOPICS.filter(x => x.g === +a && G[x.id]).map(x => x.id); startRun('boss', cycle(ids, 10), { grade: +a }); },
     unlink: a => { S.links.splice(+a, 1); save(); render(); },
@@ -472,8 +574,8 @@
     if (f.dataset.form === 'link') { const u = String(d.get('url')); if (/^https?:\/\//i.test(u)) S.links.push(u); save(); return render(); }
     if (f.dataset.form === 'setup') {
       const goal = d.getAll('goal');
-      Object.assign(S, { name: String(d.get('name')).trim(), grade: +d.get('grade'), goal: goal.length ? goal : ['gaps'], deadline: d.get('deadline'), target: +d.get('target') || 35, alarmAt: d.get('alarmAt') || '19:00', minutes: +d.get('minutes'), perWeek: +d.get('perWeek'), why: String(d.get('why')).trim() });
-      save();
+      Object.assign(S, { name: String(d.get('name')).trim(), grade: +d.get('grade'), goal: goal.length ? goal : ['gaps'], deadline: d.get('deadline'), target: +d.get('target') || 35, alarmAt: d.get('alarmAt') || '19:00', remind: LN() ? d.get('remind') === 'on' : S.remind !== false, minutes: +d.get('minutes'), perWeek: +d.get('perWeek'), why: String(d.get('why')).trim() });
+      save(); syncReminder(true);
       if (S.level !== null || S.xp) { S.ready = true; savePlan(); return go('today'); }
       $app.innerHTML = `<h1>${t('test')}</h1><p>${btn('placement', t('test'), '', 'data-testid="placement"')} ${btn('zero', t('skipTest'), '', 'data-testid="zero"')}</p>`;
     }
@@ -485,8 +587,9 @@
     try { if (!file || file.size > 1e6) throw 0; const o = upgrade(JSON.parse(await file.text())); if (!valid(o)) throw 0; if (!confirm(t('importAsk'))) return; try { localStorage.setItem(KEY + '.bak', JSON.stringify(S)); } catch (x) {} S = o; save(); go('today'); } catch (x) { alert(t('importBad')); }
   });
   // the phone's Back button stays inside the app: it asks before leaving a task and otherwise goes to Today
-  try { history.replaceState({ m: 1 }, ''); history.pushState({ m: 2 }, ''); window.addEventListener('popstate', () => { history.pushState({ m: 2 }, ''); if (run && run.live) { if (confirm(t('leaveAsk'))) go('today'); } else if (view.name !== 'today') go('today'); }); } catch (e) {}
+  try { history.replaceState({ m: 1 }, ''); history.pushState({ m: 2 }, ''); window.addEventListener('popstate', () => { history.pushState({ m: 2 }, ''); if (run && run.live) { if (confirm(t('leaveAsk'))) go(run.kind === 'exam' ? 'exam' : 'today'); } else if (view.name !== 'today') go('today'); }); } catch (e) {}
   document.addEventListener('focusin', e => { if (e.target.id === 'calib-box') e.target.select(); });
   render();
+  syncReminder(false);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.NO_SW) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

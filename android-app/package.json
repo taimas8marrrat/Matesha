@@ -1,0 +1,14 @@
+{
+  "name": "matesha-android",
+  "private": true,
+  "description": "Android wrapper (Capacitor) for the Matesha PWA in ../app",
+  "scripts": {
+    "prepare-web": "node prepare-web.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/local-notifications": "9.0.1"
+  }
+}
