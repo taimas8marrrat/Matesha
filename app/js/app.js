@@ -30,6 +30,7 @@
     r.target = Number.isFinite(+r.target) ? Math.min(50, Math.max(5, Math.round(+r.target))) : 35; r.fixed = Number.isFinite(+r.fixed) ? Math.max(0, Math.round(+r.fixed)) : 0;
     const cc = x => ({ n: Math.max(0, Math.round(+x?.n || 0)), ok: Math.max(0, Math.round(+x?.ok || 0)) });
     r.calib = { sure: cc(r.calib?.sure), unsure: cc(r.calib?.unsure) };
+    r.mockRetry = isObj(r.mockRetry) && dateOk(r.mockRetry.date) && Array.isArray(r.mockRetry.ids) ? { date: r.mockRetry.date, ids: r.mockRetry.ids.filter(id => ids.has(id)).slice(0, 6) } : null;
     if (typeof r.name !== 'string') r.name = ''; if (typeof r.why !== 'string') r.why = '';
     return r;
   };
@@ -132,6 +133,8 @@
     // spaced review first: it is the most useful part and the one a tired learner skips
     const items = [...cycle(reviewIds, Math.min(m.review, Math.max(3, reviewIds.length * 2))), ...S.mistakes.slice(0, 2).map(id => typed(id, { fix: true })), ...cycle(current ? [current] : [], m.learn), ...cycle(weak().filter(id => id !== current), m.weak)];
     if (!items.length) items.push(...cycle(TOPICS.filter(x => playable(x.id)).map(x => x.id), 8));
+    const mr = S.mockRetry;
+    if (mr && Array.isArray(mr.ids) && typeof mr.date === 'string' && mr.date <= today()) { items.unshift(...mr.ids.filter(id => G[id]).slice(0, 4).map(id => typed(id, { fix: true }))); S.mockRetry = null; }
     const tp = [...reviewIds, ...weak()].find(id => window.Traps.can(id, hasErr)), tr = tp && trap(tp);
     if (tr) items.splice(Math.min(items.length, 3), 0, tr);   // one trap a day keeps the typical slips in sight
     startRun('daily', items, { lesson: current && !(S.topic[current]?.hist.length) ? current : null });
@@ -186,12 +189,21 @@
     savePlan();
   }
 
+  /* faded worked example in a new topic: the lesson shows a full example, then the first task comes with all steps
+     but the last, the next with the first half, then none. A step fades only after a right answer without help.
+     A task solved with shown steps counts as helped, so it does not count toward mastery */
+  const scaf = it => {
+    if (!run || run.lesson !== it.id || ['placement', 'exam', 'prove'].includes(run.kind) || C.known(S, it.id) || !it.steps || it.steps.length < 2) return 0;
+    const lvl = run.fade || 1, n = it.steps.length;
+    return lvl === 1 ? n - 1 : lvl === 2 ? Math.floor(n / 2) : 0;
+  };
   function submit(input) {
     if (typeof input === 'string') { input = input.trim(); if (!input) return; }
     const it = run.items[run.i];
     if (run.done) return;
     if (run.kind === 'exam') { it.sec = (it.sec || 0) + (Date.now() - run.at) / 1000; run.answers[run.i] = input; return advance(); }
-    const ok = input !== null && C.check(it, input);
+    const ok = input !== null && C.check(it, input), helped = run.hint > 0;
+    if (run.kind !== 'placement' && scaf(it)) { run.hint = Math.max(run.hint, 1); if (ok && !helped) run.fade = (run.fade || 1) + 1; }
     run.done = { ok, input, conf: input !== null ? run.conf : null };
     if (ok) run.ok++;
     if (run.kind !== 'placement') C.log(S, today(), ok, (Date.now() - run.at) / 1000, run.hint > 0);
@@ -210,8 +222,11 @@
     else S.xp += 2;
     save(); render();
   }
+  /* a flash card's "I knew it" is confirmed by one task: self-rating alone tends to overestimate what is known */
+  const setCard = (id, knew) => { const box = knew ? Math.min((S.cards[id]?.box ?? -1) + 1, 4) : 0; S.cards[id] = { box, due: C.addDays(today(), knew ? C.INTERVALS[box] : 1) }; save(); };
   function advance() {
     run.done = null; run.hint = 0; run.step = 0; run.tag = null; run.conf = null; run.i++; run.at = Date.now();
+    if (run.kind === 'cardcheck' && run.i >= run.items.length) { setCard(run.card, run.items[0] && run.ok > 0); run.live = false; return go('cards'); }
     if (run.i < run.items.length) return render();
     if (run.kind === 'placement') {
       const next = C.placementNext(run.results, run.start, GRADES);
@@ -238,6 +253,8 @@
         const rec = S.topic[p.id], missed = it.parts ? (run.answers[i] || [])[j] !== p.a : Exam.points(it, run.answers[i]) < Exam.max(it);
         if (rec && missed) { rec.assumed = false; if (rec.mastered) rec.due = today(); }
       }));
+      // the missed topics come back once more the day after tomorrow: a delayed second look holds better than a review right away
+      if (run.exam === 'prof' || run.exam === 'lit') S.mockRetry = { date: C.addDays(today(), 2), ids: missed.filter(id => G[id]).slice(0, 6) };
       // exam mistakes go to the notebook
       run.items.forEach((it, i) => { if (Exam.points(it, run.answers[i]) < Exam.max(it) && G[it.id] && !S.mistakes.includes(it.id)) S.mistakes.push(it.id); });
     }
@@ -267,9 +284,10 @@
     const keys = it.type === 'num' && !a ? `<div data-block="keys" aria-label="${t('keysH')}">${[['−', 'minus'], ['/', 'frac'], [',', 'comma'], [';', 'semi']].map(([k, n]) => btn('key', k, k, `data-testid="key-${n}"`)).join('')}</div>` : '';
     const input = a && it.options ? `<p data-testid="yours">${t('yours')}: ${a.input === null ? '—' : optionLabel(a.input)}</p>` : it.options ? it.options.map((o, i) => btn('pick', optionLabel(o), i, `data-testid="option" ${a ? 'disabled' : ''}`)).join(' ')
       : `<form data-form="answer"><input name="v" maxlength="40" autocomplete="off" inputmode="text" required aria-label="${t('yours')}" ${a ? `disabled value="${esc(a.input)}"` : ''} data-testid="answer">${a ? '' : `<button>${t('check')}</button>`}</form>${keys}`;
+    const sc = a ? 0 : scaf(it), shownSteps = sc ? `<div data-block="scaffold" data-testid="scaffold"><p><small>${t('scafH')}</small></p><ol>${it.steps.slice(0, sc).map(v => `<li>${fmt(tx(v))}</li>`).join('')}<li>…</li></ol></div>` : '';
     const hints = a ? '' : [run.hint >= 1 ? `<p>${fmt(tx(x.rule))}</p><p>${esc(lib(x.id))}</p>` : '', run.hint >= 2 && it.steps[0] ? `<p>${fmt(tx(it.steps[0]))}</p>` : ''].join('');
     return `${head}${intro}${silent ? '' : `<p><small>${tx(x.name)}${it.kind ? ` · ${t('k_' + it.kind)}` : ''}</small></p>`}<p data-testid="question">${fmt(tx(it.q))}</p>${figure(it)}
-      ${a || silent || it.kind === 'check' ? '' : `<div data-block="conf" role="group" aria-label="${t('confQ')}"><small>${t('confQ')}</small> ${['sure', 'unsure'].map(c => btn('conf', t('conf_' + c), c, `data-testid="conf-${c}" aria-pressed="${run.conf === c}"`)).join(' ')}</div>`}
+      ${shownSteps}${a || silent || it.kind === 'check' ? '' : `<div data-block="conf" role="group" aria-label="${t('confQ')}"><small>${t('confQ')}</small> ${['sure', 'unsure'].map(c => btn('conf', t('conf_' + c), c, `data-testid="conf-${c}" aria-pressed="${run.conf === c}"`)).join(' ')}</div>`}
       <div data-block="answer" role="group" data-count="${it.options ? it.options.length : 0}">${input}</div>${hints}
       ${a ? `<div data-block="result" data-ok="${a.ok}"><p role="status" data-testid="result"><strong>${t('resultH')}: ${a.ok ? t('right') : (it.kind === 'check' ? t('wrongShort') : `${t('wrong')} ${optionLabel(it.a)}`)}</strong>${it.kind === 'check' ? `<br>${t(it.a === 'yes' ? 'checkYes' : 'checkNo')}` : ''}${a.conf === 'sure' && !a.ok ? `<br><span data-testid="conf-note">${t('confWrong')}</span>` : a.conf === 'unsure' && a.ok ? `<br><span data-testid="conf-note">${t('confLucky')}</span>` : ''}</p></div>
         <div data-block="next">${btn('advance', t('next'), '', 'data-testid="next"')}</div>
@@ -293,7 +311,8 @@
       ${run.kind === 'exam' || run.kind === 'prove' ? '' : btn('twin', t('twin'), '', 'data-testid="twin"')}</section>`;
   }
 
-  const badges = () => { const m = masteredCount(), s = C.streak(S.days, today()); return [['b_first', m >= 1], ['b_five', m >= 5], ['b_fifteen', m >= 15], ['b_week', s >= 7], ['b_month', s >= 30], ['b_fix', S.fixed >= 10], ['b_boss', Object.keys(S.bosses).length >= 1], ['b_teach', Object.keys(S.notes).length >= 5]]; };
+  /* badges reward shown knowledge, never days in a row: mastery across strands and a mock better than the one before */
+  const badges = () => { const m = masteredCount(), strands = Object.keys(STRANDS).filter(sid => TOPICS.some(x => x.s === sid && S.topic[x.id]?.mastered)).length, ms = S.exams.filter(e => e.kind === 'prof' && e.max), up = ms.some((e, i) => i && e.score / e.max > ms[i - 1].score / ms[i - 1].max); return [['b_first', m >= 1], ['b_five', m >= 5], ['b_fifteen', m >= 15], ['b_strands', strands >= 3], ['b_mockUp', up], ['b_fix', S.fixed >= 10], ['b_boss', Object.keys(S.bosses).length >= 1], ['b_teach', Object.keys(S.notes).length >= 5]]; };
   const bossReady = g => { const core = TOPICS.filter(x => x.g === g && x.core && G[x.id]); return core.length && core.every(x => C.known(S, x.id)); };
 
   const topicBtn = id => btn('topic', tx(topic(id).name), id);
@@ -518,7 +537,7 @@
     later: () => { const [it] = run.items.splice(run.i, 1); it.sec = (it.sec || 0) + (Date.now() - run.at) / 1000; run.items.push(it); run.at = Date.now(); render(); },
     pick: a => { if (Date.now() - run.at > 350) submit(run.items[run.i].options[+a]); }, skip: () => { if (Date.now() - run.at > 350) submit(null); }, advance, hint: () => { run.hint++; render(); }, conf: c => { if (run && !run.done && ['sure', 'unsure'].includes(c)) { run.conf = run.conf === c ? null : c; render(); } },
     grade: a => go('lib', { g: +a }), examples: a => { view.seed = +a; render(); }, flip: () => { view.open = true; render(); },
-    card: a => { const id = dueCards()[0], box = a === '1' ? Math.min((S.cards[id]?.box ?? -1) + 1, 4) : 0; S.cards[id] = { box, due: a === '1' ? C.addDays(today(), C.INTERVALS[box]) : C.addDays(today(), 1) }; save(); go('cards'); },
+    card: a => { const id = dueCards()[0]; if (a === '1' && G[id]) return startRun('cardcheck', [typed(id)], { card: id }); setCard(id, a === '1'); go('cards'); },
     traps: () => { const ids = trapIds(), list = ids.length ? ids : TOPICS.filter(x => playable(x.id) && window.Traps.can(x.id, hasErr)).map(x => x.id).slice(0, 10), items = [];
       for (let i = 0; items.length < 10 && i < 40; i++) { const tr = trap(list[i % list.length]); if (tr) items.push(tr); }
       if (items.length) startRun('practice', items); },
