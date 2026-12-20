@@ -164,6 +164,26 @@
     const expected = Math.floor(p.ids.length * gone / span), done = p.ids.filter(id => S.topic[id]?.mastered || S.topic[id]?.assumed).length;
     return { expected, done, total: p.ids.length, gap: done - expected, pct: Math.round(100 * done / p.ids.length) };
   };
+  /* personal pace: hours per topic from the learner's own time per task, accuracy and progress.
+     ASSUMPTIONS: a typical learner spends ~60 s per task at ~80% right; practice is ~60% of a topic's time,
+     theory the rest. Below MIN_TASKS solved tasks the fixed 2-3 h per topic is used. */
+  const MIN_TASKS = 30, REF_SEC = 60, REF_ACC = 0.8, TOPIC_MIN = 6;
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const mult = (sec, acc) => clamp(0.4 + 0.6 * clamp(sec / REF_SEC, 0.5, 2) * clamp(REF_ACC / Math.max(acc, 0.3), 0.75, 1.8), 0.6, 2.2);
+  C.MIN_TASKS = MIN_TASKS;
+  C.speed = S => {
+    const all = Object.values(S.log || {}).reduce((a, d) => ({ n: a.n + (d.n || 0), ok: a.ok + (d.ok || 0), sec: a.sec + (d.sec || 0) }), { n: 0, ok: 0, sec: 0 });
+    if (all.n < MIN_TASKS || !all.sec) return { ok: false, n: all.n, need: MIN_TASKS };
+    const sec = all.sec / all.n, acc = all.ok / all.n, k = mult(sec, acc), per = {}, own = {};
+    for (const [id, r] of Object.entries(S.topic || {})) {
+      if (!r || r.mastered || r.assumed || !Array.isArray(r.hist) || !r.hist.length) continue;
+      const right = r.hist.reduce((a, b) => a + b, 0), done = Math.min(1, right / 7);
+      let m = k;
+      if (r.n >= TOPIC_MIN && r.sec > 0) { m = mult(r.sec / r.n, right / r.hist.length); own[id] = m; }
+      per[id] = Math.round(m * (1 - 0.6 * done) * 100) / 100;   // theory read and part of the practice done
+    }
+    return { ok: true, n: all.n, sec: Math.round(sec), acc: Math.round(100 * acc), k: Math.round(k * 100) / 100, per, own };
+  };
   C.log = (S, today, ok, sec, hinted) => {
     const d = (S.log[today] ||= { n: 0, ok: 0, sec: 0, hint: 0 });
     d.n++; if (ok) d.ok++; if (hinted) d.hint++; d.sec += Math.min(180, Math.max(0, Math.round(sec)));

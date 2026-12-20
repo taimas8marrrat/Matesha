@@ -92,6 +92,7 @@
 
   function go(name, extra = {}) { clearInterval(timer); if (run) run.live = false; view = { name, ...extra }; render(); window.scrollTo(0, 0); }
   function render() {
+    if (S.ui && S.ready) Value.setPace(C.speed(S));
     document.documentElement.lang = S.ui || 'ru';
     document.body.dataset.view = !S.ui ? 'lang' : !S.ready && view.name !== 'quiz' ? 'setup' : view.name;
     $nav.hidden = !S.ready || view.name === 'quiz';
@@ -273,6 +274,14 @@
   const bossReady = g => { const core = TOPICS.filter(x => x.g === g && x.core && G[x.id]); return core.length && core.every(x => C.known(S, x.id)); };
 
   const topicBtn = id => btn('topic', tx(topic(id).name), id);
+  /* says on what the hours in the plan are based: the learner's own speed or the fixed assumption */
+  const paceNote = rt => {
+    const sp = C.speed(S);
+    if (!sp.ok) return `<p data-testid="pace"><small>${t('paceAssume')} ${sp.n} / ${sp.need}.</small></p>`;
+    const r = sp.k, x = v => '×' + (S.ui === 'en' ? v.toFixed(1) : v.toFixed(1).replace('.', ',')), how = r > 1.05 ? `${t('paceSlower')}: ${x(r)}` : r < 0.95 ? `${t('paceFaster')}: ${x(1 / r)}` : t('paceSame');
+    const slow = rt.filter(x => sp.own[x.id] > r * 1.15).sort((a, b) => sp.own[b.id] - sp.own[a.id]).slice(0, 3);
+    return `<p data-testid="pace"><small>${t('paceOwn')}: ~${sp.sec} ${t('sec')} ${t('pacePerTask')}, ${t('acc').toLowerCase()} ${sp.acc}% (${sp.n} ${t('paceTasks')}). ${how}.${slow.length ? `<br>${t('paceSlow')}: ${slow.map(x => tx(topic(x.id).name)).join(', ')}.` : ''}</small></p>`;
+  };
   const stateOf = x => { const r = S.topic[x.id]; return r?.mastered ? (r.due <= today() ? '↻ ' : '') + t('mastered') : r?.assumed ? t('assumed') : r?.hist.length ? C.accuracy(r.hist) + '%' : ''; };
   const dueCards = () => Object.entries(S.topic).filter(([id, r]) => (r.hist.length || r.mastered) && G[id] && !(S.cards[id]?.due > today())).map(([id]) => id);
   const table = (head, rows) => `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -365,7 +374,7 @@
       const ent = S.goal.includes('ent'), known = knownIds(), now = Value.score(known), then = Value.score([...known, ...p.weeks.flatMap(w => w.ids)]), need = ent && Value.toTarget(fullRoute(), known, S.target);
       const value = ent ? `<h2>${t('valueH')}</h2><p data-testid="value">${t('covNow')}: ${now.profile}/50 · ${t('lit')}: ${now.literacy}/10<br>${t('covPlan')}: ${then.profile}/50 · ${t('lit')}: ${then.literacy}/10<br>${t('forTarget')} ${S.target}: ${need.topics} ${t('topicsN')}, ~${need.hours} ${t('hrs')}${need.reachable ? '' : ` (${t('notReach')})`}</p><p><small>${t('covNote')}</small></p>` : '';
       return `<h1>${t('planTab')}</h1><p>${t('deadline')}: ${S.deadline} · ${S.minutes} × ${S.perWeek}</p>
-        <p>${t('fNeed')}: ${f.need} · ${t('fHave')}: ${f.have}${p.left.length && f.minutesNeeded ? `<br>${t('fMore')} ${f.minutesNeeded}` : ''}</p>${f.days < 21 && f.need > f.have * 2 ? `<p><strong>${t('deadlineTight')}</strong></p>` : ''}<p><small>${t('fNote')}</small></p>${value}
+        <p>${t('fNeed')}: ${f.need} · ${t('fHave')}: ${f.have}${p.left.length && f.minutesNeeded ? `<br>${t('fMore')} ${f.minutesNeeded}` : ''}</p>${f.days < 21 && f.need > f.have * 2 ? `<p><strong>${t('deadlineTight')}</strong></p>` : ''}<p><small>${t('fNote')}</small></p>${paceNote(route())}${value}
         ${whatIf()}
         ${p.reserve ? `<p>${t('reserve')}</p>` : ''}
         ${p.weeks.map((w, i) => `<details ${i ? '' : 'open'}><summary>${t('week')} ${i + 1} (${w.from})</summary><ul>${w.ids.map(id => `<li>${topicBtn(id)}</li>`).join('') || `<li>${t('cont')}</li>`}</ul></details>`).join('')}

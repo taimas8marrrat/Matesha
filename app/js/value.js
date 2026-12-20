@@ -36,7 +36,11 @@
     }
     return out;
   }
-  const hours = t => (t.g <= 7 ? 2 : t.g <= 9 ? 2.5 : 3);   // assumption, to be tuned on real data
+  const base = t => (t.g <= 7 ? 2 : t.g <= 9 ? 2.5 : 3);   // assumption, used until the learner has enough history
+  /* personal pace from Core.speed: { k, per: { id: multiplier } }; null = the assumption above */
+  let pace = null;
+  const hours = t => { const m = pace ? (pace.per[t.id] ?? pace.k) : 1; return m === 1 ? base(t) : Math.max(0.5, Math.round(base(t) * m * 2) / 2); };
+  const setPace = p => { pace = p && p.ok ? p : null; };
   /* greedy: take the target whose whole missing chain returns the most value per hour, chain first */
   function order(left, vals) {
     const byId = Object.fromEntries(left.map(t => [t.id, t])), out = [], done = new Set();
@@ -72,6 +76,6 @@
     for (const t of route) { const h = hours(t); if (left < h) break; left -= h; ids.push(t.id); n++; }
     return { topics: n, ...score(ids) };
   }
-  const api = { reach, VARIANT, PROFILE, LIT, profile, literacy, leverage, values, hours, order, score, toTarget, core };
+  const api = { base, setPace, reach, VARIANT, PROFILE, LIT, profile, literacy, leverage, values, hours, order, score, toTarget, core };
   if (typeof module !== 'undefined') module.exports = api; else root.Value = api;
 })(this);

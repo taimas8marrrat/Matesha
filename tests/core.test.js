@@ -291,3 +291,21 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
   }
   console.log('OK russian plurals');
 }
+
+/* personal pace: hours per topic from the learner's own history */
+{
+  const V = require('../app/js/value.js'), quad = TOPICS.find(t => t.id === 'quad'), lin = TOPICS.find(t => t.id === 'linear');
+  const few = { log: { '2026-12-01': { n: 10, ok: 8, sec: 600 } }, topic: {} };
+  assert(!C.speed(few).ok && C.speed(few).n === 10, 'too little data → assumption');
+  V.setPace(C.speed(few)); assert.strictEqual(V.hours(quad), V.base(quad));
+  const slow = { log: { '2026-12-01': { n: 60, ok: 36, sec: 60 * 100 } }, topic: { quad: { hist: [0, 1, 0, 0, 1, 0], n: 12, sec: 12 * 150, mastered: false }, linear: { hist: [1, 1, 1, 1, 1, 1, 1], n: 7, sec: 7 * 40, mastered: false } } };
+  const sp = C.speed(slow);
+  assert(sp.ok && sp.k > 1.3 && sp.own.quad > sp.k, 'slow learner is slower, slowest on quad: ' + JSON.stringify(sp));
+  V.setPace(sp);
+  assert(V.hours(quad) > V.base(quad), 'quad takes longer');
+  assert(V.hours(lin) < V.base(lin), 'almost done topic takes less');
+  const fast = C.speed({ log: { a: { n: 40, ok: 38, sec: 40 * 30 } }, topic: {} });
+  assert(fast.k < 1, 'fast learner'); V.setPace(fast); assert(V.hours(TOPICS[0]) <= V.base(TOPICS[0]));
+  V.setPace(null); assert.strictEqual(V.hours(quad), V.base(quad));
+  console.log('OK pace: slow k', sp.k, 'quad', sp.per.quad, 'fast k', fast.k);
+}
