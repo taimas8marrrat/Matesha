@@ -143,9 +143,16 @@
     const budget = 120, spent = run.items.map((it, i) => ({ id: it.id, sec: Math.round(it.sec || 0), ok: Exam.points(it, run.answers[i]) === Exam.max(it), blank: run.answers[i] === undefined || run.answers[i] === null }));
     const done = spent.filter(x => x.sec), avg = done.length ? Math.round(done.reduce((s, x) => s + x.sec, 0) / done.length) : 0;
     const slow = spent.filter(x => x.sec > budget && !x.ok).sort((a, b) => b.sec - a.sec).slice(0, 3), blank = spent.filter(x => x.blank).length;
+    // minutes sunk past 3 minutes into tasks that still were not solved: what deferring would have saved
+    const sunk = Math.round(spent.filter(x => !x.ok && x.sec > SKIP_AT).reduce((s, x) => s + x.sec - SKIP_AT, 0) / 60);
+    const blocks = run.exam === 'lit' ? [] : ['single', 'high', 'context', 'multi', 'match'].map(b => { const ix = run.items.map((it, i) => i).filter(i => (run.items[i].block || 'single') === b); if (!ix.length) return null;
+      const sec = Math.round(ix.reduce((s, i) => s + (run.items[i].sec || 0), 0) / ix.length), pts = ix.reduce((s, i) => s + Exam.points(run.items[i], run.answers[i]), 0), mx = ix.reduce((s, i) => s + Exam.max(run.items[i]), 0);
+      return [t('bl_' + b), `${sec > budget ? '<strong>' : ''}${mmss(sec)}${sec > budget ? '</strong>' : ''}`, `${pts}/${mx}`]; }).filter(Boolean);
     return `<section data-testid="tactics"><h2>${t('tacticsH')}</h2><p>${t('avgTime')}: ${avg} ${t('sec')} (${t('budget')} ${budget})</p>
       ${blank ? `<p>${t('blanks')}: ${blank}. ${t('noBlank')}</p>` : ''}
-      ${slow.length ? `<p>${t('slowH')}</p><ul>${slow.map(x => `<li>${topicBtn(x.id)} ${x.sec} ${t('sec')}</li>`).join('')}</ul>` : ''}</section>`;
+      ${blocks.length ? `<div data-testid="time-blocks">${table([t('blockH'), t('avgShort'), t('points')], blocks)}</div>` : ''}
+      ${sunk ? `<p data-testid="sunk"><strong>${t('sunkA')} ${sunk} ${t('minShort')}</strong> ${t('sunkB')}</p>` : ''}
+      ${slow.length ? `<p>${t('slowH')}</p><ul>${slow.map(x => `<li>${topicBtn(x.id)} ${x.sec} ${t('sec')}</li>`).join('')}</ul>` : ''}<p><small>${t('skipRule')}</small></p></section>`;
   }
   const startRun = (kind, items, meta = {}) => { go('quiz'); run = { kind, items, i: 0, ok: 0, done: null, hint: 0, step: 0, at: Date.now(), live: true, answers: [], picked: {}, ...meta }; render(); };
   const savePlan = () => { const p = C.plan(S, route(), today()); S.plan = { start: today(), until: S.deadline, ids: p.weeks.flatMap(w => w.ids) }; save(); };
@@ -243,7 +250,7 @@
         ${run.kind === 'exam' ? tactics() : ''}${gap ? `<p>${t('rootGap')} ${btn('topic', tx(topic(gap).name), gap)}</p>` : ''}${run.kind === 'daily' && S.days[today()] ? `<p data-testid="day-done">${t('dayCounted')}</p>` : ''}${!['exam', 'placement'].includes(run.kind) && run.ok < run.items.length && S.mistakes.length ? `<p>${btn('fix', t('fixAll'), '', 'data-testid="fix-now"')}</p>` : ''}${btn('nav', t('finish'), run.kind === 'exam' ? 'exam' : 'today', 'data-testid="done"')}`;
     }
     const it = run.items[run.i], x = topic(it.id), a = run.done, silent = ['placement', 'exam', 'prove'].includes(run.kind);
-    const head = `<p>${run.i + 1} / ${run.items.length} ${run.kind === 'exam' ? `<span id="clock">${clock()}</span>` : ''}</p>${run.kind === 'exam' && run.i < run.items.length - 1 ? `<p>${btn('later', t('later'), '', 'data-testid="later"')}</p>` : ''}<progress max="${run.items.length}" value="${run.i}"></progress>${run.items[run.i].level === 'high' ? `<p data-testid="level-high"><small>${t('lvlHigh')}</small></p>` : ''}`;
+    const head = `<p>${run.i + 1} / ${run.items.length} ${run.kind === 'exam' ? `<span id="clock">${clock()}</span> · <span id="taskclock" data-testid="taskclock">${taskClock()}</span>` : ''}</p>${run.kind === 'exam' ? `<p id="skipnudge" data-testid="skipnudge" ${taskSec() > SKIP_AT ? '' : 'hidden'}><small>${t('skipNudge')}</small></p>` : ''}${run.kind === 'exam' && run.i < run.items.length - 1 ? `<p>${btn('later', t('later'), '', 'data-testid="later"')}</p>` : ''}<progress max="${run.items.length}" value="${run.i}"></progress>${run.items[run.i].level === 'high' ? `<p data-testid="level-high"><small>${t('lvlHigh')}</small></p>` : ''}`;
     const tail = `<p>${run.kind === 'placement' && !S.ready ? '' : btn('leave', t('leave'))}</p>`;
     if (it.type === 'match') return `${head}<h2>${t('matchQ')}</h2><form data-form="match">${it.parts.map((p, i) => `<p><label>${fmt(tx(p.q))}<br><select name="m${i}" required><option value="">?</option>${it.options.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></label></p>`).join('')}<button data-testid="submit">${t('next')}</button></form>${btn('skip', t('dunno'), '', 'data-testid="skip"')}${tail}`;
     if (it.type === 'multi') return `${head}<h2>${t('multiQ')}</h2><p data-testid="question">${fmt(tx(it.q))}</p><form data-form="multi">${it.options.map(o => `<p><label><input type="checkbox" name="o" value="${esc(o)}"> ${fmt(o)}</label></p>`).join('')}<button data-testid="submit">${t('next')}</button></form>${btn('skip', t('dunno'), '', 'data-testid="skip"')}${tail}`;
@@ -461,6 +468,11 @@
   function download(name, text, type) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+  /* time on the current task against the 2-minute norm of the ENT specification; after 3 minutes the app suggests deferring it */
+  const NORM = 120, SKIP_AT = 180;
+  const taskSec = () => { const it = run && run.items[run.i]; return it ? (it.sec || 0) + (Date.now() - run.at) / 1000 : 0; };
+  const mmss = v => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, '0')}`;
+  const taskClock = () => `${t('thisTask')} ${mmss(taskSec())} / ${mmss(NORM)}`;
   const clock = () => { const s = Math.max(0, Math.round((run.end - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   function startExam(kind) {
     // one task per theme of the maths literacy specification
@@ -469,7 +481,7 @@
     const items = kind === 'lit' ? lit.map(([id, k]) => { const task = window.Tidy.tidy(k === 'calc' ? G[id](Math.random) : Gen.V[id][k](Math.random)); return { ...task, id, type: 'choice', options: options(task, 5, Math.random) }; }) : Exam.profile(Math.random, prof, S.exams.filter(e => e.kind === 'prof').at(-1)?.ctx).map(it => window.Tidy.tidy(it));
     const end = Date.now() + (kind === 'lit' ? 20 : 80) * 60000;
     startRun('exam', items, { exam: kind, end });
-    const tick = () => { const el = document.getElementById('clock'); if (el) el.textContent = clock(); if (run.end <= Date.now()) finish(); };
+    const tick = () => { const el = document.getElementById('clock'); if (el) el.textContent = clock(); const tc = document.getElementById('taskclock'), sn = document.getElementById('skipnudge'), ts = taskSec(); if (tc) { tc.textContent = taskClock(); tc.dataset.over = ts > SKIP_AT ? 'skip' : ts > NORM ? 'warn' : ''; } if (sn) sn.hidden = ts <= SKIP_AT; if (run.end <= Date.now()) finish(); };
     tick(); timer = setInterval(tick, 1000);
   }
 

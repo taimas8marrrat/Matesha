@@ -266,3 +266,7 @@ thead:not(:has(th:not(:empty))) { display: none; }
 
 /* trap tasks put the question on its own line */
 [data-testid=question] { white-space: pre-line; }
+
+/* per-task exam clock: amber past the 2-minute norm, red past 3 minutes */
+#taskclock[data-over=warn] { color: var(--warn); font-weight: 600; }
+#taskclock[data-over=skip] { color: var(--bad); font-weight: 700; }
