@@ -309,3 +309,14 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
   V.setPace(null); assert.strictEqual(V.hours(quad), V.base(quad));
   console.log('OK pace: slow k', sp.k, 'quad', sp.per.quad, 'fast k', fast.k);
 }
+
+/* mock mistakes move topics up in the plan */
+{
+  const base = { topic: {}, goal: ['ent'], grade: 11, minutes: 60, perWeek: 7, deadline: '2027-06-01', exams: [] };
+  const r0 = C.path(base, TOPICS, id => !!Gen.G[id]).map(t => t.id);
+  const late = r0.filter(id => require('../app/js/value.js').profile[id]).at(-1);
+  const r1 = C.path({ ...base, exams: [{ kind: 'prof', missed: [late] }] }, TOPICS, id => !!Gen.G[id]).map(t => t.id);
+  assert(r1.indexOf(late) < r0.indexOf(late), `missed ${late} moves up: ${r0.indexOf(late)} → ${r1.indexOf(late)}`);
+  for (const t of TOPICS) for (const n of t.need) if (r1.includes(n) && r1.includes(t.id)) assert(r1.indexOf(n) < r1.indexOf(t.id), 'prereq order kept');
+  console.log('OK mock boost:', late, r0.indexOf(late), '→', r1.indexOf(late));
+}

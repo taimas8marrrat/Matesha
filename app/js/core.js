@@ -63,9 +63,13 @@
   }
   /* what to study: everything the goal needs, ordered by value per hour, never before its prerequisites */
   const top = S => (S.goal.includes('uni') ? 12 : S.goal.includes('ent') ? Math.max(11, S.grade) : S.grade);
+  /* topics lost in the last two profile mocks: they count double in the plan order (an assumption) */
+  const MOCK_BOOST = 2;
+  const mockMissed = S => new Set((S.exams || []).filter(e => e.kind === 'prof').slice(-2).flatMap(e => Array.isArray(e.missed) ? e.missed : []));
   function path(S, topics, playable) {
     const left = topics.filter(t => playable(t.id) && t.g <= top(S) && !known(S, t.id));
     const vals = Value.values(S.goal, S.grade, topics);
+    if (S.goal.includes('ent')) mockMissed(S).forEach(id => { if (vals[id] > 0) vals[id] *= MOCK_BOOST; });
     // goal "UNT only": topics worth nothing for the exam stay out unless a worthwhile topic stands on them
     if (S.goal.length && S.goal.every(g => g === 'ent')) {
       const byId = Object.fromEntries(left.map(t => [t.id, t])), keep = new Set(), mark = t => { if (!t || keep.has(t.id)) return; keep.add(t.id); t.need.forEach(n => mark(byId[n])); };
@@ -133,7 +137,7 @@
     return { review: Math.round(5 * k), learn: Math.round(8 * k), weak: Math.max(2, Math.round(3 * k)), comeback: false };
   }
 
-  const api = { INTERVALS, hours: Value.hours, coreSet, focus, dayStr, addDays, daysBetween, value, check, rec, accuracy, answer, known, rootGap, path, forecast, placementNext, placementLevel, streak, rank, mission };
+  const api = { mockMissed, INTERVALS, hours: Value.hours, coreSet, focus, dayStr, addDays, daysBetween, value, check, rec, accuracy, answer, known, rootGap, path, forecast, placementNext, placementLevel, streak, rank, mission };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
 
