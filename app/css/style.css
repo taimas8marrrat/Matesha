@@ -239,6 +239,8 @@ figure[data-testid=figure] svg { max-width: 100%; height: auto; }
 /* confidence before checking: optional, compact; the chosen one gets a check mark, not only a colour */
 [data-block=conf] { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; color: var(--muted); }
 [data-block=conf] small { flex: 1 0 100%; }
+[data-block=scaffold] { border: 1px dashed var(--line); border-radius: 14px; padding: 4px 14px; margin: 0 0 14px; }
+[data-block=scaffold] ol { margin: 6px 0; padding-left: 20px; }
 [data-block=conf] button { flex: 1; margin: 0; padding: 8px 10px; min-height: 40px; background: transparent; border: 1px solid var(--line); }
 [data-block=conf] button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--fg, inherit); font-weight: 600; }
 [data-block=conf] button[aria-pressed=true]::before { content: "✓ "; }
