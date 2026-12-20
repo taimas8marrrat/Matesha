@@ -113,7 +113,7 @@
     ${field(t('minutes'), `<input type="number" name="minutes" min="10" max="240" required value="${S.minutes}">`)}
     ${field(t('perWeek'), `<select name="perWeek">${[3, 5, 7].map(n => `<option ${n === S.perWeek ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
     ${field(t('target'), `<input type="number" name="target" min="5" max="50" value="${S.target}">`)}
-    ${field(t('alarmAt'), `<input type="time" name="alarmAt" value="${S.alarmAt}">`)}
+    ${field(t('alarmAt'), `<input type="time" name="alarmAt" value="${S.alarmAt}">`)}${LN() ? `<label><input type="checkbox" name="remind" data-testid="remind" ${S.remind !== false ? 'checked' : ''}> ${t('remindOn')}</label>` : ''}
     ${field(t('why'), `<input name="why" maxlength="200" value="${esc(S.why)}">`)}
     <button data-testid="save-setup">${t('save')}</button> ${S.level !== null || S.xp ? `<button type="button" data-action="cancelSetup" data-testid="cancel-setup">${t('cancel')}</button>` : ''}</form>`;
 
@@ -473,6 +473,19 @@
   const taskSec = () => { const it = run && run.items[run.i]; return it ? (it.sec || 0) + (Date.now() - run.at) / 1000 : 0; };
   const mmss = v => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, '0')}`;
   const taskClock = () => `${t('thisTask')} ${mmss(taskSec())} / ${mmss(NORM)}`;
+  /* daily study reminder, only inside the Android app (Capacitor Local Notifications). Rescheduled at every start, so the text names the current topic */
+  const LN = () => (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) || null;
+  async function syncReminder(ask) {
+    const ln = LN(); if (!ln || !S.ready && !ask) return;
+    try {
+      const perm = ask ? await ln.requestPermissions() : await ln.checkPermissions();
+      if (perm.display !== 'granted') return;
+      await ln.cancel({ notifications: [{ id: 1 }] });
+      if (S.remind === false || !/^\d\d:\d\d$/.test(S.alarmAt)) return;
+      const [hour, minute] = S.alarmAt.split(':').map(Number), next = route()[0];
+      await ln.schedule({ notifications: [{ id: 1, title: 'Matesha', body: `${t('remindBody')} ${S.minutes} ${t('minShort')}${next ? ` · ${tx(next.name)}` : ''}`, schedule: { on: { hour, minute }, allowWhileIdle: true }, smallIcon: 'ic_stat_icon', iconColor: '#3b5bdb' }] });
+    } catch (e) { /* a missing permission or plugin must never break the app */ }
+  }
   const clock = () => { const s = Math.max(0, Math.round((run.end - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   function startExam(kind) {
     // one task per theme of the maths literacy specification
@@ -524,8 +537,8 @@
     if (f.dataset.form === 'link') { const u = String(d.get('url')); if (/^https?:\/\//i.test(u)) S.links.push(u); save(); return render(); }
     if (f.dataset.form === 'setup') {
       const goal = d.getAll('goal');
-      Object.assign(S, { name: String(d.get('name')).trim(), grade: +d.get('grade'), goal: goal.length ? goal : ['gaps'], deadline: d.get('deadline'), target: +d.get('target') || 35, alarmAt: d.get('alarmAt') || '19:00', minutes: +d.get('minutes'), perWeek: +d.get('perWeek'), why: String(d.get('why')).trim() });
-      save();
+      Object.assign(S, { name: String(d.get('name')).trim(), grade: +d.get('grade'), goal: goal.length ? goal : ['gaps'], deadline: d.get('deadline'), target: +d.get('target') || 35, alarmAt: d.get('alarmAt') || '19:00', remind: LN() ? d.get('remind') === 'on' : S.remind !== false, minutes: +d.get('minutes'), perWeek: +d.get('perWeek'), why: String(d.get('why')).trim() });
+      save(); syncReminder(true);
       if (S.level !== null || S.xp) { S.ready = true; savePlan(); return go('today'); }
       $app.innerHTML = `<h1>${t('test')}</h1><p>${btn('placement', t('test'), '', 'data-testid="placement"')} ${btn('zero', t('skipTest'), '', 'data-testid="zero"')}</p>`;
     }
@@ -540,5 +553,6 @@
   try { history.replaceState({ m: 1 }, ''); history.pushState({ m: 2 }, ''); window.addEventListener('popstate', () => { history.pushState({ m: 2 }, ''); if (run && run.live) { if (confirm(t('leaveAsk'))) go(run.kind === 'exam' ? 'exam' : 'today'); } else if (view.name !== 'today') go('today'); }); } catch (e) {}
   document.addEventListener('focusin', e => { if (e.target.id === 'calib-box') e.target.select(); });
   render();
+  syncReminder(false);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.NO_SW) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
