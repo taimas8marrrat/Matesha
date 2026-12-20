@@ -143,10 +143,12 @@
     paceAssume: ['Часы на тему пока по допущению: 2–3 ч. Посчитаю по твоей скорости после 30 задач, решено:', 'Тақырыпқа сағат әзірге болжаммен: 2–3 сағ. 30 есептен кейін өз жылдамдығыңмен есептеймін, шығарылды:', 'Hours per topic are an assumption for now: 2–3 h. I will use your own speed after 30 tasks, solved:'],
     paceOwn: ['Часы посчитаны по твоей скорости', 'Сағат өз жылдамдығың бойынша есептелді', 'Hours are based on your speed'], pacePerTask: ['на задачу', 'бір есепке', 'per task'], paceTasks: ['задач', 'есеп', 'tasks'],
     paceSlower: ['Темы идут медленнее нормы', 'Тақырыптар нормадан баяу жүреді', 'Topics take longer than typical'], paceFaster: ['Темы идут быстрее нормы', 'Тақырыптар нормадан жылдам жүреді', 'Topics go faster than typical'], paceSame: ['Темп как в норме', 'Қарқын нормадағыдай', 'Your pace is typical'],
+    k_trap: ['найди ошибку', 'қатені тап', 'find the mistake'], trapsGo: ['Разобрать ловушки: 10 задач', 'Тұзақтарды талдау: 10 есеп', 'Spot the traps: 10 tasks'],
+    trapsTip: ['Ученик ошибся, а ты находишь где. Так типичные ошибки перестают стоить баллов.', 'Оқушы қателесті, ал сен қай жерде екенін табасың. Сонда әдеттегі қателер балл жоғалтпайды.', 'A student slipped, you find where. That way typical slips stop costing points.'],
     mockUp: ['Подняты в плане после пробного ЕНТ (там были ошибки)', 'Сынақ ҰБТ-дан кейін жоспарда жоғары қойылды (қате болған)', 'Moved up after the mock exam (points were lost there)'],
     mockTrend: ['Пробные ЕНТ: баллы из 50', 'Сынақ ҰБТ: 50-ден балл', 'Mock exams: score out of 50'], mockGap: ['До цели не хватает баллов', 'Мақсатқа жетпейтін балл', 'Points short of the goal'], mockReached: ['Цель достигнута на последнем пробнике', 'Соңғы сынақта мақсатқа жеттің', 'Goal reached on the last mock'],
     mockScale: ['Балл пробника пересчитан на 50.', 'Сынақ балы 50-ге шаққанда.', 'Mock score scaled to 50.'],
     paceSlow: ['Дольше всего идут', 'Ең баяу жүретіндер', 'Slowest for you'],
   };
-  window.I18N = { t: (k, i) => (D[k] ? D[k][i] : k), has: k => k in D };
+  window.I18N = { t: (k, i) => (D[k] ? D[k][i] : k), has: k => k in D, errKeys: () => Object.keys(D).filter(k => k.startsWith('e_')).map(k => k.slice(2)) };
 })();

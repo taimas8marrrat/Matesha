@@ -61,7 +61,11 @@
   // each topic remembers how many tasks it has given, so the types keep rotating
   const typed = (id, extra = {}) => { const k = (S.count[id] = (S.count[id] || 0) + 1) - 1, task = window.Tidy.tidy(Gen.task(id, Math.random, k)); if (task.type === 'choice' && !task.options) task.options = options(task, 4, Math.random); return { ...task, id, ...extra }; };
   const cycle = (ids, n, extra) => (ids.length ? Array.from({ length: n }, (_, i) => typed(ids[i % ids.length], extra)) : []);
-  const optionLabel = o => (o === 'yes' || o === 'no' ? t(o + 'S') : fmt(o));
+  const optionLabel = o => (o === 'yes' || o === 'no' ? t(o + 'S') : String(o).startsWith('e:') ? esc(t('e_' + o.slice(2))) : fmt(o));
+  /* trap tasks, aimed at the learner's most frequent slips first */
+  const hasErr = k => I18N.has('e_' + k);
+  const trap = id => { const top = Object.entries(S.errKinds).sort((a, b) => b[1] - a[1]).map(e => e[0]), task = window.Traps.make(id, Math.random, hasErr, [...top, ...I18N.errKeys()], top.slice(0, 5)); return task && { ...window.Tidy.tidy(task), options: task.options, a: task.a, id }; };
+  const trapIds = () => [...new Set([...S.mistakes, ...route().slice(0, 8).map(x => x.id), ...Object.keys(S.topic).filter(id => S.topic[id].hist.length)])].filter(id => playable(id) && window.Traps.can(id, hasErr));
   const figure = it => (it.fig ? `<figure data-testid="figure">${Fig.draw(it.fig)}</figure>` : '');
 
   /* design: line icons for the bottom bar, drawn in currentColor */
@@ -123,6 +127,8 @@
     // spaced review first: it is the most useful part and the one a tired learner skips
     const items = [...cycle(reviewIds, Math.min(m.review, Math.max(3, reviewIds.length * 2))), ...S.mistakes.slice(0, 2).map(id => typed(id, { fix: true })), ...cycle(current ? [current] : [], m.learn), ...cycle(weak().filter(id => id !== current), m.weak)];
     if (!items.length) items.push(...cycle(TOPICS.filter(x => playable(x.id)).map(x => x.id), 8));
+    const tp = [...reviewIds, ...weak()].find(id => window.Traps.can(id, hasErr)), tr = tp && trap(tp);
+    if (tr) items.splice(Math.min(items.length, 3), 0, tr);   // one trap a day keeps the typical slips in sight
     startRun('daily', items, { lesson: current && !(S.topic[current]?.hist.length) ? current : null });
   }
   // the short session: a little review, the next topic, one own mistake
@@ -263,7 +269,7 @@
     const steps = [`${t('rule')}: ${fmt(tx(x.rule))}`, ...(why(x.id) ? [`${t('whyH')}: ${esc(why(x.id)[0])}`] : []), `${t('method')}: ${esc(lib(x.id))}`, ...it.steps.map(v => fmt(tx(v))), `${t('answerW')}: ${optionLabel(it.a)}`];
     const shown = Math.min(run.step + 1, steps.length);
     return `<section data-testid="review"><h2>${t('reviewT')}</h2>
-      ${a.input === null ? '' : `<p>${t('yours')}: ${a.input === 'yes' || a.input === 'no' ? optionLabel(a.input) : esc(a.input)}</p>`}
+      ${a.input === null ? '' : `<p>${t('yours')}: ${/^(yes|no|e:)/.test(String(a.input)) ? optionLabel(a.input) : esc(a.input)}</p>`}
       ${cause ? `<p><strong>${t('e_' + cause)}</strong></p>` : a.input === null ? '' : run.tag ? `<p>${t('tag_' + run.tag)}</p>` : `<p>${t('whereQ')} ${['read', 'rule', 'calc'].map(k => btn('tag', t('s_' + k), k)).join(' ')}</p>`}
       <ol>${steps.slice(0, shown).map(v => `<li>${v}</li>`).join('')}</ol>
       ${shown < steps.length ? btn('step', t('nextStep'), '', 'data-testid="step"') : ''}
@@ -428,7 +434,7 @@
     },
     errors() {
       return `<h1>${t('errors')}</h1>${S.mistakes.length ? `<ul>${S.mistakes.map(id => `<li>${topicBtn(id)}</li>`).join('')}</ul>${btn('fix', t('fixAll'))}` : `<p>${t('none')}</p>`}
-        <h2>${t('errTop')}</h2><ul>${Object.entries(S.errKinds).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `<li>${esc(I18N.has('e_' + k) ? t('e_' + k) : k)} (${Number(n)})</li>`).join('') || `<li>${t('none')}</li>`}</ul><ul>${Object.entries(S.selfErr).map(([k, n]) => `<li>${esc(I18N.has('s_' + k) ? t('s_' + k) : k)}: ${Number(n)}</li>`).join('')}</ul><p>${btn('nav', t('finish'), 'today')}</p>`;
+        <p>${btn('traps', t('trapsGo'), '', 'data-testid="traps"')}<br><small>${t('trapsTip')}</small></p><h2>${t('errTop')}</h2><ul>${Object.entries(S.errKinds).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `<li>${esc(I18N.has('e_' + k) ? t('e_' + k) : k)} (${Number(n)})</li>`).join('') || `<li>${t('none')}</li>`}</ul><ul>${Object.entries(S.selfErr).map(([k, n]) => `<li>${esc(I18N.has('s_' + k) ? t('s_' + k) : k)}: ${Number(n)}</li>`).join('')}</ul><p>${btn('nav', t('finish'), 'today')}</p>`;
     },
     exam() {
       return `<h1>${t('exam')}</h1><p>${t('examNote')}</p><details data-testid="rules"><summary>${t('tacticsH')}</summary><ol>${[1, 2, 3, 4].map(i => `<li>${t('tr' + i)}</li>`).join('')}</ol></details><p>${btn('exam', t('lit'), 'lit', 'data-testid="exam-lit"')}</p><p>${btn('exam', t('prof'), 'prof', 'data-testid="exam-prof"')}</p>
@@ -475,6 +481,9 @@
     pick: a => { if (Date.now() - run.at > 350) submit(run.items[run.i].options[+a]); }, skip: () => { if (Date.now() - run.at > 350) submit(null); }, advance, hint: () => { run.hint++; render(); },
     grade: a => go('lib', { g: +a }), examples: a => { view.seed = +a; render(); }, flip: () => { view.open = true; render(); },
     card: a => { const id = dueCards()[0], box = a === '1' ? Math.min((S.cards[id]?.box ?? -1) + 1, 4) : 0; S.cards[id] = { box, due: a === '1' ? C.addDays(today(), C.INTERVALS[box]) : C.addDays(today(), 1) }; save(); go('cards'); },
+    traps: () => { const ids = trapIds(), list = ids.length ? ids : TOPICS.filter(x => playable(x.id) && window.Traps.can(x.id, hasErr)).map(x => x.id).slice(0, 10), items = [];
+      for (let i = 0; items.length < 10 && i < 40; i++) { const tr = trap(list[i % list.length]); if (tr) items.push(tr); }
+      if (items.length) startRun('practice', items); },
     fix: () => startRun('practice', cycle(S.mistakes.slice(0, 10), Math.min(10, S.mistakes.length), { fix: true })),
     extra: () => { const id = route()[0]?.id; if (id) startRun('practice', cycle([id], 8), { lesson: id }); },
     weekly: () => startRun('weekly', cycle(Object.keys(S.topic).filter(id => G[id] && (S.topic[id].mastered || S.topic[id].hist.length)).sort(() => Math.random() - .5), 15)),
@@ -482,7 +491,7 @@
     replan: () => { savePlan(); render(); }, key: k => { const el = $app.querySelector('[name=v]'); if (el) { el.value += k; el.focus(); } },
     step: () => { run.step++; render(); }, tag: k => { run.tag = k; S.selfErr[k] = (S.selfErr[k] || 0) + 1; save(); render(); },
     // the same kind of task with new numbers, right after this one
-    twin: () => { const it = run.items[run.i], make2 = it.kind === 'calc' || !it.kind ? G[it.id] : it.kind === 'check' ? r => Gen.check(it.id, r) : Gen.V[it.id][it.kind]; const task = window.Tidy.tidy(make2(Math.random)); if (task.type === 'choice' && !task.options) task.options = options(task, 4, Math.random);
+    twin: () => { const it = run.items[run.i]; if (it.kind === 'trap') { const tr = trap(it.id); if (tr) run.items.splice(run.i + 1, 0, tr); return advance(); } const make2 = it.kind === 'calc' || !it.kind ? G[it.id] : it.kind === 'check' ? r => Gen.check(it.id, r) : Gen.V[it.id][it.kind]; const task = window.Tidy.tidy(make2(Math.random)); if (task.type === 'choice' && !task.options) task.options = options(task, 4, Math.random);
       run.items.splice(run.i + 1, 0, { ...task, id: it.id, kind: it.kind || 'calc' }); advance(); },
     prove: a => startRun('prove', Array.from({ length: 5 }, (_, i) => { const k = ['calc', 'word', 'rev', 'calc', 'graph'][i], have = Gen.kinds(a).includes(k) ? k : 'calc'; const task = window.Tidy.tidy(have === 'calc' ? G[a](Math.random) : Gen.V[a][have](Math.random)); if (task.type === 'choice') task.options = options(task, 4, Math.random); return { ...task, id: a, kind: have }; }), { topic: a }),
     topic: a => go('topic', { id: a }), practise: a => startRun('practice', cycle([a], 8), { lesson: a }),

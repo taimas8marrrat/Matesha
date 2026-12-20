@@ -320,3 +320,23 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
   for (const t of TOPICS) for (const n of t.need) if (r1.includes(n) && r1.includes(t.id)) assert(r1.indexOf(n) < r1.indexOf(t.id), 'prereq order kept');
   console.log('OK mock boost:', late, r0.indexOf(late), '→', r1.indexOf(late));
 }
+
+/* trap tasks: "what was the mistake?" */
+{
+  const Traps = require('../app/js/traps.js'), I = global.window.I18N, has = k => I.has('e_' + k), pool = I.errKeys();
+  let rr = 7; const r = () => (rr = rr * 48271 % 2147483647) / 2147483647;
+  let n = 0, topics = 0;
+  for (const t of TOPICS) {
+    let any = false;
+    for (let i = 0; i < 20; i++) {
+      const x = Traps.make(t.id, r, has, pool, ['sign']);
+      if (!x) continue; any = true; n++;
+      assert(x.options.includes(x.a) && new Set(x.options).size === x.options.length && x.options.length >= 3, t.id + ' options ' + x.options);
+      assert(x.options.every(o => has(o.slice(2))), t.id + ' texts');
+      const q = x.q.join(' '); assert(!/NaN|undefined|Infinity| X\./.test(q), t.id + ': ' + q);
+    }
+    if (any) topics++;
+  }
+  assert(topics >= 20, 'traps for ' + topics + ' topics');
+  console.log('OK traps:', n, 'tasks over', topics, 'topics');
+}

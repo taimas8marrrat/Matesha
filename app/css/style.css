@@ -263,3 +263,6 @@ thead:not(:has(th:not(:empty))) { display: none; }
 .mock-chart .goal-t { fill: var(--ok); opacity: 1; }
 .mock-chart polyline { fill: none; stroke: var(--accent); stroke-width: 2.5; }
 .mock-chart circle { fill: var(--accent); }
+
+/* trap tasks put the question on its own line */
+[data-testid=question] { white-space: pre-line; }
