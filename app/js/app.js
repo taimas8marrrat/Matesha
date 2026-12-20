@@ -192,6 +192,11 @@
   /* faded worked example in a new topic: the lesson shows a full example, then the first task comes with all steps
      but the last, the next with the first half, then none. A step fades only after a right answer without help.
      A task solved with shown steps counts as helped, so it does not count toward mastery */
+  /* the UNT is taken in one language, lessons are often in the other: the same task can be shown in the second
+     language (ru ↔ kk; English users see Russian). Terms are learned in both, nothing is translated by guesswork */
+  const altIdx = () => (li() === 0 ? 1 : 0);
+  const altLang = it => (!run || ['exam', 'placement'].includes(run.kind) || !Array.isArray(it.q) || !it.q[altIdx()] || it.q[altIdx()] === tx(it.q) ? ''
+    : run.alt ? `<p data-testid="alt-q" lang="${LANGS[altIdx()]}"><small>${Array.isArray(topic(it.id)?.name) ? `<strong>${esc(topic(it.id).name[altIdx()])}</strong> · ` : ''}${fmt(it.q[altIdx()])}</small></p>` : `<p>${btn('alt', t('altLang'), '', 'data-testid="alt" class="link"')}</p>`);
   const scaf = it => {
     if (!run || run.lesson !== it.id || ['placement', 'exam', 'prove'].includes(run.kind) || C.known(S, it.id) || !it.steps || it.steps.length < 2) return 0;
     const lvl = run.fade || 1, n = it.steps.length;
@@ -286,7 +291,7 @@
       : `<form data-form="answer"><input name="v" maxlength="40" autocomplete="off" inputmode="text" required aria-label="${t('yours')}" ${a ? `disabled value="${esc(a.input)}"` : ''} data-testid="answer">${a ? '' : `<button>${t('check')}</button>`}</form>${keys}`;
     const sc = a ? 0 : scaf(it), shownSteps = sc ? `<div data-block="scaffold" data-testid="scaffold"><p><small>${t('scafH')}</small></p><ol>${it.steps.slice(0, sc).map(v => `<li>${fmt(tx(v))}</li>`).join('')}<li>…</li></ol></div>` : '';
     const hints = a ? '' : [run.hint >= 1 ? `<p>${fmt(tx(x.rule))}</p><p>${esc(lib(x.id))}</p>` : '', run.hint >= 2 && it.steps[0] ? `<p>${fmt(tx(it.steps[0]))}</p>` : ''].join('');
-    return `${head}${intro}${silent ? '' : `<p><small>${tx(x.name)}${it.kind ? ` · ${t('k_' + it.kind)}` : ''}</small></p>`}<p data-testid="question">${fmt(tx(it.q))}</p>${figure(it)}
+    return `${head}${intro}${silent ? '' : `<p><small>${tx(x.name)}${it.kind ? ` · ${t('k_' + it.kind)}` : ''}</small></p>`}<p data-testid="question">${fmt(tx(it.q))}</p>${altLang(it)}${figure(it)}
       ${shownSteps}${a || silent || it.kind === 'check' ? '' : `<div data-block="conf" role="group" aria-label="${t('confQ')}"><small>${t('confQ')}</small> ${['sure', 'unsure'].map(c => btn('conf', t('conf_' + c), c, `data-testid="conf-${c}" aria-pressed="${run.conf === c}"`)).join(' ')}</div>`}
       <div data-block="answer" role="group" data-count="${it.options ? it.options.length : 0}">${input}</div>${hints}
       ${a ? `<div data-block="result" data-ok="${a.ok}"><p role="status" data-testid="result"><strong>${t('resultH')}: ${a.ok ? t('right') : (it.kind === 'check' ? t('wrongShort') : `${t('wrong')} ${optionLabel(it.a)}`)}</strong>${it.kind === 'check' ? `<br>${t(it.a === 'yes' ? 'checkYes' : 'checkNo')}` : ''}${a.conf === 'sure' && !a.ok ? `<br><span data-testid="conf-note">${t('confWrong')}</span>` : a.conf === 'unsure' && a.ok ? `<br><span data-testid="conf-note">${t('confLucky')}</span>` : ''}</p></div>
@@ -535,7 +540,7 @@
     lang: a => { S.ui = a; save(); render(); }, nav: a => go(a), daily: startDaily, placement: startPlacement, setup: () => { S.ready = false; render(); }, cancelSetup: () => { S.ready = true; render(); },
     quick: startQuick,
     later: () => { const [it] = run.items.splice(run.i, 1); it.sec = (it.sec || 0) + (Date.now() - run.at) / 1000; run.items.push(it); run.at = Date.now(); render(); },
-    pick: a => { if (Date.now() - run.at > 350) submit(run.items[run.i].options[+a]); }, skip: () => { if (Date.now() - run.at > 350) submit(null); }, advance, hint: () => { run.hint++; render(); }, conf: c => { if (run && !run.done && ['sure', 'unsure'].includes(c)) { run.conf = run.conf === c ? null : c; render(); } },
+    pick: a => { if (Date.now() - run.at > 350) submit(run.items[run.i].options[+a]); }, skip: () => { if (Date.now() - run.at > 350) submit(null); }, advance, hint: () => { run.hint++; render(); }, alt: () => { if (run) { run.alt = true; render(); } } /* stays on for the rest of the session */, conf: c => { if (run && !run.done && ['sure', 'unsure'].includes(c)) { run.conf = run.conf === c ? null : c; render(); } },
     grade: a => go('lib', { g: +a }), examples: a => { view.seed = +a; render(); }, flip: () => { view.open = true; render(); },
     card: a => { const id = dueCards()[0]; if (a === '1' && G[id]) return startRun('cardcheck', [typed(id)], { card: id }); setCard(id, a === '1'); go('cards'); },
     traps: () => { const ids = trapIds(), list = ids.length ? ids : TOPICS.filter(x => playable(x.id) && window.Traps.can(x.id, hasErr)).map(x => x.id).slice(0, 10), items = [];
