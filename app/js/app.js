@@ -103,6 +103,14 @@
   /* state of a topic on the library path: locked, recommended, in progress, mastered, time to review */
   const mapState = (x, rec) => { const r = S.topic[x.id]; return r?.mastered ? (r.due <= today() ? 'due' : 'mastered') : r?.assumed ? 'mastered' : r?.hist.length ? 'progress' : rec.has(x.id) ? 'rec' : x.need.some(n => !C.known(S, n)) ? 'locked' : 'open'; };
 
+  /* Today: the topic being learned as one clear card. The ring is honest progress towards mastery: right answers among the last 8 (mastery needs 7) */
+  const ring = (n, m) => `<svg class="ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" class="rb"/>${n ? `<circle cx="22" cy="22" r="18" class="rf" stroke-dasharray="${(113 * n / m).toFixed(0)} 113"/>` : ''}<text x="22" y="26">${n}/${m}</text></svg>`;
+  const nowCard = x => {
+    const h = (S.topic[x.id]?.hist || []).slice(-8), ok = h.filter(Boolean).length, p = (Value.profile[x.id] || 0) + (Value.literacy[x.id] || 0);
+    const val = S.goal.includes('ent') && p ? fmt(`+${p.toFixed(1)} ${t('pts')} ${t('ent')} · ~${Value.hours(x)} ${t('hrs')}`) : '';
+    return `<button type="button" class="now" data-action="topic" data-arg="${esc(x.id)}" data-testid="now-topic" aria-label="${esc(t('nowH') + ': ' + tx(x.name) + ', ' + ok + '/8')}">${ring(ok, 8)}<span class="tx"><small>${t('nowH')}</small><strong>${esc(tx(x.name))}</strong>${val ? `<em>${val}</em>` : ''}</span><span class="arr" aria-hidden="true">›</span></button>`;
+  };
+  const tile = (big, label, pct, id) => `<div data-testid="${id}"><b>${big}</b><small>${label}</small><i><u style="width:${Math.max(0, Math.min(100, pct))}%"></u></i></div>`;
   /* settings sit behind a gear at the top of Today and Progress: language, theme and the backup are one tap away */
   const gearBtn = () => btn('nav', ICONS.gear, 'settings', `class="gear" data-testid="nav-settings" aria-label="${t('settingsH')}"`);
   const mockDue = () => { if (!S.goal.includes('ent')) return false; const last = S.exams.filter(e => e.kind === 'prof').at(-1); return !last || C.daysBetween(last.date, today()) >= 7; };
@@ -505,11 +513,9 @@
         ${view.pause ? `<div data-block="tip" data-testid="pause-note"><p>${t('pauseMsg')}</p></div>` : ''}
         ${late() ? `<div data-block="tip" data-testid="late"><p>${t('lateNight')}</p></div>` : ''}
         <div data-block="start">${btn('daily', t(away() >= 3 ? 'comeback' : 'start'), '', 'data-testid="start"')} ${btn('quick', t('quick'), '', 'data-testid="quick"')}</div>
-        <section class="card status">
-        ${pr ? `<p class="pace" data-pace="${pr.gap < 0 ? 'behind' : pr.gap > 0 ? 'ahead' : 'ok'}">${pace}<br><small>${t('planDone')}: ${pr.done}/${pr.total}</small><br><progress max="100" value="${pr.pct}"></progress></p>` : ''}
-        <p class="goal-day">${t('todayDone')}: ${d.n} / ${Math.round(d.sec / 60)} (${S.minutes})<br><progress max="${S.minutes}" value="${Math.min(S.minutes, Math.round(d.sec / 60))}"></progress></p>
-        ${path[0] ? `<p class="next-topic">${topicBtn(path[0].id)}${gain(path[0])}</p>` : ''}
-        <p class="chips"><span data-testid="week-days">${t('weekDays')}: ${C.weekDays(S.days, today())} / ${S.perWeek}</span> <span data-testid="mastered-n">${t('masteredN')}: ${masteredCount()}</span></p></section>
+        ${path[0] ? nowCard(path[0]) : ''}
+        ${pr ? `<p class="pill" data-testid="pace" data-pace="${pr.gap < 0 ? 'behind' : pr.gap > 0 ? 'ahead' : 'ok'}">${pace}</p>` : ''}
+        <div class="tiles">${pr ? tile(`${pr.done}/${pr.total}`, t('tPlan'), pr.pct, 'plan-done') : ''}${tile(`${Math.round(d.sec / 60)} <span>/ ${S.minutes} ${t('min')}</span>`, t('tToday'), Math.min(100, Math.round(100 * d.sec / 60 / S.minutes)), 'today-min')}${tile(`${C.weekDays(S.days, today())}/${S.perWeek}`, t('tDays'), Math.min(100, Math.round(100 * C.weekDays(S.days, today()) / S.perWeek)), 'week-days')}</div>
         ${weeklyDue ? `<p>${btn('weekly', t('weekly'))}</p>` : ''}
         ${lastTest && C.daysBetween(lastTest.date, today()) >= 30 ? `<p>${btn('placement', t('retest'))}</p>` : ''}
         <p class="pair">${btn('nav', `${t('cards')} (${dueCards().length})`, 'cards', 'data-testid="cards"')} ${btn('nav', `${t('errors')} (${S.mistakes.length})`, 'errors')}</p>`;

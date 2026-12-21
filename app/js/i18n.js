@@ -1,6 +1,7 @@
 /* UI strings [ru, kk, en] */
 (function () {
   const D = {
+    min: ['мин', 'мин', 'min'], nowH: ['Сейчас изучаешь', 'Қазір оқып жатқан тақырып', 'Learning now'], ent: ['ЕНТ', 'ҰБТ', 'UNT'], tPlan: ['тем плана', 'жоспар тақырыбы', 'plan topics'], tToday: ['сегодня', 'бүгін', 'today'], tDays: ['дней недели', 'апта күні', 'days this week'],
     langH: ['Язык', 'Тіл', 'Language'], dataH: ['Мои данные', 'Деректерім', 'My data'], goalH: ['Цель и расписание', 'Мақсат пен кесте', 'Goal and schedule'], helpH: ['Помощь', 'Көмек', 'Help'],
     themeH: ['Тема оформления', 'Безендіру', 'Theme'], th_auto: ['Как в телефоне', 'Телефондағыдай', 'Like the phone'], th_light: ['Светлая', 'Ашық', 'Light'], th_dark: ['Тёмная', 'Күңгірт', 'Dark'],
     tourAgain: ['Показать обучение', 'Оқытуды көрсету', 'Show the tour'], introAgain: ['Показать интро', 'Интроны көрсету', 'Show the intro'],
