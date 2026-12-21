@@ -113,7 +113,7 @@
   }
   /* first run: language, then the intro with the theme step, then setup. The tour comes the first time Today is shown */
   function introNext() {
-    if (S.ui && !S.intro && !Intro.isOpen()) Intro.start({ lang: li(), theme: S.theme, demo: !!window.INTRO_DEMO, setTheme: v => { S.theme = v; applyTheme(); }, done: v => { S.theme = v; S.intro = true; save(); render(); } });
+    if (S.ui && !S.intro && !Intro.isOpen()) Intro.start({ lang: li(), theme: S.theme, setTheme: v => { S.theme = v; applyTheme(); }, done: v => { S.theme = v; S.intro = true; save(); render(); } });
     else if (S.intro && S.ready && !S.toured && view.name === 'today' && !Intro.isOpen()) setTimeout(() => { if (!S.toured && view.name === 'today' && !Intro.isOpen()) Intro.tour(li(), () => { S.toured = true; save(); }); }, 450);
   }
   function render() {

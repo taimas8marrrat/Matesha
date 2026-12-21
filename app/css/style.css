@@ -405,7 +405,6 @@ body.intro-on { overflow: hidden; }
 @keyframes breathe { 50% { transform: scale(1.035); } }
 .brand-s .name { margin: 0 0 6px; font-size: 18px; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
 .brand-s h2 { max-width: 16ch; }
-.draft { margin-top: 18px !important; min-height: 40px; padding: 6px 14px; border-radius: 99px; border: 1.5px dashed var(--warn); background: var(--warn-soft); color: var(--warn); font-size: 14px; font-weight: 700; }
 
 /* theme step: two choices and three live mini screens */
 .theme-s { align-items: center; text-align: center; justify-content: center; }
