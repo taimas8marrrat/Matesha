@@ -139,19 +139,58 @@
   }
   const langView = () => `<h1>Matesha</h1><p>Выбери язык / Тілді таңда / Choose a language</p>${btn('lang', 'Русский', 'ru')}${btn('lang', 'Қазақша', 'kk')}${btn('lang', 'English', 'en')}`;
   const field = (label, html) => `<p><label>${label}<br>${html}</label></p>`;
-  /* first run asks only what the plan needs; the rest has sane defaults behind "More" (open when editing later) */
-  const setupView = () => `<h1>${t('setup')}</h1><form data-form="setup">
-    ${field(t('name'), `<input name="name" maxlength="20" required value="${esc(S.name)}">`)}
-    ${field(t('grade'), `<select name="grade">${[4, 5, 6, 7, 8, 9, 10, 11, 12].map(g => `<option ${g === S.grade ? 'selected' : ''}>${g}</option>`).join('')}</select>`)}
-    <fieldset><legend>${t('goal')}</legend>${['gaps', 'ent', 'uni'].map(g => `<label><input type="checkbox" name="goal" value="${g}" ${S.goal.includes(g) ? 'checked' : ''}> ${t('g_' + g)}</label>`).join(' ')}</fieldset>
-    ${field(t('deadline'), `<input type="date" name="deadline" required min="${today()}" value="${S.deadline}">`)}
-    ${field(t('minutes'), `<input type="number" name="minutes" min="10" max="240" required value="${S.minutes}">`)}
-    <details class="more" data-testid="setup-more" ${S.level !== null || S.xp ? 'open' : ''}><summary>${t('moreSet')}</summary>
-    ${field(t('perWeek'), `<select name="perWeek">${[3, 5, 7].map(n => `<option ${n === S.perWeek ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
-    ${field(t('target'), `<input type="number" name="target" min="5" max="50" value="${S.target}">`)}
-    ${field(t('alarmAt'), `<input type="time" name="alarmAt" value="${S.alarmAt}">`)}${LN() ? `<label><input type="checkbox" name="remind" data-testid="remind" ${S.remind !== false ? 'checked' : ''}> ${t('remindOn')}</label>` : ''}
-    ${field(t('why'), `<input name="why" maxlength="200" value="${esc(S.why)}">`)}</details>
-    <button data-testid="save-setup">${t('save')}</button> ${S.level !== null || S.xp ? `<button type="button" data-action="cancelSetup" data-testid="cancel-setup">${t('cancel')}</button>` : ''}</form>`;
+  /* setup: first run is four short steps (one question each, like the intro); editing later shows the same blocks on one page.
+     Every choice is a real form input (radio/checkbox styled as chips and cards), so the submit handler and stored fields stay the same */
+  const GOAL_ICON = {
+    gaps: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" stroke-dasharray="2.6 2.4"/>',
+    ent: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8.5 11l2.2 2.2L15.5 8.5M8 17h8"/>',
+    uni: '<path d="M15 4c-2-1-3.5.5-4 3l-2 10c-.5 2.5-2 4-4 3"/><path d="M7 11h7"/><path d="M17 12l3 5m0-5l-3 5"/>'
+  };
+  const inDays = d => { const n = C.daysBetween(today(), d); if (!(n >= 0)) return ''; return [Gen.pl(n, 'день', 'дня', 'дней').replace(/^/, 'через '), `${n} күннен кейін`, `in ${n} day${n === 1 ? '' : 's'}`][li()]; };
+  let setupStep = 0;
+  const setupView = () => {
+    const edit = S.level !== null || S.xp, mins = [...new Set([15, 30, 45, 60, 90, S.minutes])].sort((a, b) => a - b);
+    const chip = (name, v, on, label, cls = '') => `<label class="chip ${cls}"><input type="radio" name="${name}" value="${v}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
+    const steps = [
+      `<div class="s-hero" aria-hidden="true">${sprout()}<b class="s-tag" data-tag>${esc(S.name)}</b></div>
+       <label class="s-q" for="s-name">${t('name')}</label><input id="s-name" class="s-big" name="name" maxlength="20" required autocomplete="off" value="${esc(S.name)}" data-testid="setup-name">`,
+      `<h2 class="s-q">${t('gradeQ')}</h2><div class="chips grades" role="radiogroup">${[4, 5, 6, 7, 8, 9, 10, 11].map(g => chip('grade', g, g === S.grade, g)).join('')}${chip('grade', 12, S.grade === 12, t('uniG'), 'wide')}</div>`,
+      `<h2 class="s-q">${t('goalQ')}</h2><div class="goals">${['gaps', 'ent', 'uni'].map(g => `<label class="goal"><input type="checkbox" name="goal" value="${g}" ${S.goal.includes(g) ? 'checked' : ''}><svg class="gi" viewBox="0 0 24 24" aria-hidden="true">${GOAL_ICON[g]}</svg><span>${t('g_' + g)}</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg></label>`).join('')}</div>`,
+      `<h2 class="s-q">${t('whenQ')}</h2>
+       <label class="s-sub" for="s-date">${t('deadline')}</label><div class="s-date"><input id="s-date" class="s-big" type="date" name="deadline" required min="${today()}" value="${S.deadline}"><small data-days>${inDays(S.deadline)}</small></div>
+       <p class="s-sub">${t('minutes')}</p><div class="chips mins" role="radiogroup" aria-label="${t('minutes')}">${mins.map(m => chip('minutes', m, m === S.minutes, `<b>${m}</b> ${t('min')}`)).join('')}</div>
+       <details class="more" data-testid="setup-more" ${edit ? 'open' : ''}><summary>${t('moreSet')}</summary>
+       ${field(t('perWeek'), `<select name="perWeek">${[3, 5, 7].map(n => `<option ${n === S.perWeek ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
+       ${field(t('target'), `<input type="number" name="target" min="5" max="50" value="${S.target}">`)}
+       ${field(t('alarmAt'), `<input type="time" name="alarmAt" value="${S.alarmAt}">`)}${LN() ? `<label><input type="checkbox" name="remind" data-testid="remind" ${S.remind !== false ? 'checked' : ''}> ${t('remindOn')}</label>` : ''}
+       ${field(t('why'), `<input name="why" maxlength="200" value="${esc(S.why)}">`)}</details>`
+    ];
+    if (edit) return `<h1>${t('setup')}</h1><form data-form="setup" class="setup flat">${steps.map(s => `<section class="s-step">${s}</section>`).join('')}
+      <div class="s-bar"><button data-testid="save-setup">${t('save')}</button><button type="button" data-action="cancelSetup" data-testid="cancel-setup">${t('cancel')}</button></div></form>`;
+    const k = setupStep = Math.min(setupStep, steps.length - 1);
+    return `<form data-form="setup" class="setup steps" data-step="${k}" novalidate>
+      <div class="s-top"><button type="button" class="s-back" data-action="setupGo" data-arg="-1" aria-label="${t('back')}" ${k ? '' : 'hidden'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="i-dots">${steps.map((_, i) => `<u data-s="${i < k ? 'done' : i === k ? 'now' : ''}"><b></b></u>`).join('')}</div></div>
+      <div class="s-view"><div class="s-track" style="--k:${k}">${steps.map((s, i) => `<section class="s-step${i === k ? ' on' : ''}" ${i === k ? '' : 'inert aria-hidden="true"'}>${s}</section>`).join('')}</div></div>
+      <div class="s-bar"><button data-testid="${k === steps.length - 1 ? 'save-setup' : 'setup-next'}">${t(k === steps.length - 1 ? 'save' : 'next')}</button></div></form>`;
+  };
+  /* move between setup steps without re-rendering, so typed values stay. Forward only when the current step is valid */
+  function setupGo(dir) {
+    const f = document.querySelector('form.setup.steps'); if (!f) return;
+    const steps = [...f.querySelectorAll('.s-step')], k = +f.dataset.step, n = Math.max(0, Math.min(steps.length - 1, k + dir));
+    if (dir > 0) { const bad = [...steps[k].querySelectorAll('input')].find(i => !i.checkValidity()); if (bad) { bad.reportValidity(); bad.classList.remove('shake'); void bad.offsetWidth; bad.classList.add('shake'); return; } }
+    setupStep = n; f.dataset.step = n;
+    f.querySelector('.s-track').style.setProperty('--k', n);
+    steps.forEach((s, i) => { s.classList.toggle('on', i === n); s.inert = i !== n; s.setAttribute('aria-hidden', String(i !== n)); });
+    f.querySelectorAll('.i-dots u').forEach((u, i) => u.dataset.s = i < n ? 'done' : i === n ? 'now' : '');
+    f.querySelector('.s-back').hidden = !n;
+    const b = f.querySelector('.s-bar button'), last = n === steps.length - 1;
+    b.textContent = t(last ? 'save' : 'next'); b.dataset.testid = last ? 'save-setup' : 'setup-next';
+    if (n === 0) setTimeout(() => f.querySelector('#s-name')?.focus({ preventScroll: true }), 420);
+  }
+  document.addEventListener('input', e => {
+    if (e.target.id === 's-name') { const g = document.querySelector('[data-tag]'); if (g) g.textContent = e.target.value; }
+    if (e.target.id === 's-date') { const g = document.querySelector('[data-days]'); if (g) g.textContent = inDays(e.target.value); }
+  });
 
   /* after 23:00 and before 5:00 the app suggests sleep: memory needs it more than one more session */
   const late = () => { const h = new Date().getHours(); return h >= 23 || h < 5; };
@@ -668,7 +707,7 @@
       if (task.type === 'choice' && !task.options) task.options = options(task, 4, Math.random);
       run.items.splice(run.i + 1, 0, { ...task, id, kind: 'calc', easy: true }); run.row = 0; advance(); },
     // (sharing text now starts with the week summary)
-    lang: a => { S.ui = a; save(); render(); }, nav: a => go(a), daily: startDaily, placement: startPlacement, setup: () => { S.ready = false; render(); }, cancelSetup: () => { S.ready = true; render(); },
+    lang: a => { S.ui = a; save(); render(); }, nav: a => go(a), daily: startDaily, placement: startPlacement, setup: () => { S.ready = false; render(); }, cancelSetup: () => { S.ready = true; render(); }, setupGo: a => setupGo(+a),
     quick: startQuick,
     theme: a => { S.theme = ['light', 'dark'].includes(a) ? a : null; save(); render(); },
     tour: () => { S.toured = false; save(); go('today'); },
@@ -712,11 +751,13 @@
     if (f.dataset.form === 'note') { const v = String(d.get('note')).trim(); if (v) S.notes[view.id] = v; else delete S.notes[view.id]; save(); return render(); }
     if (f.dataset.form === 'link') { const u = String(d.get('url')); if (/^https?:\/\//i.test(u)) S.links.push(u); save(); return render(); }
     if (f.dataset.form === 'setup') {
+      if (f.classList.contains('steps') && +f.dataset.step < f.querySelectorAll('.s-step').length - 1) return setupGo(1);
+      if (f.classList.contains('steps') && !f.reportValidity()) return;
       const goal = d.getAll('goal');
       Object.assign(S, { name: String(d.get('name')).trim(), grade: +d.get('grade'), goal: goal.length ? goal : ['gaps'], deadline: d.get('deadline'), target: +d.get('target') || 35, alarmAt: d.get('alarmAt') || '19:00', remind: LN() ? d.get('remind') === 'on' : S.remind !== false, minutes: +d.get('minutes'), perWeek: +d.get('perWeek'), why: String(d.get('why')).trim() });
       save(); syncReminder(true);
       if (S.level !== null || S.xp) { S.ready = true; savePlan(); return go('today'); }
-      $app.innerHTML = `<h1>${t('test')}</h1><p>${btn('placement', t('test'), '', 'data-testid="placement"')} ${btn('zero', t('skipTest'), '', 'data-testid="zero"')}</p>`;
+      $app.innerHTML = `<div class="s-done"><div class="s-hero" aria-hidden="true">${sprout()}<b class="s-tag">${esc(S.name)}</b></div><h1 class="s-q">${t('test')}</h1><div class="s-bar">${btn('placement', t('test'), '', 'data-testid="placement"')} ${btn('zero', t('skipTest'), '', 'data-testid="zero"')}</div></div>`;
     }
   });
   actions.zero = () => { S.level = 0; S.ready = true; savePlan(); go('planTab'); };
