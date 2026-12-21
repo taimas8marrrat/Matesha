@@ -5,12 +5,12 @@
   const PI = Math.PI;
   /* shared blocks */
   const head = (B, T, title, sub) => { B.step(110); let fs = 30; while (fs > 18 && B.width(T(title), fs) > 260) fs -= 2; B.ribbon(T(title), 180, 52, fs); if (sub) B.text(T(sub), 180, 124, { size: 28, bold: 1, align: 'center' }); };
+  const fit = (B, s, size, w) => { while (size > 19 && B.width(s, size) > w) size -= 1; return size; };
   const example = (B, T, y, lines, size = 27) => {
     const h = 40 + lines.length * 42; B.box(30, y, 300, h); B.ribbon(T(['Пример', 'Мысал', 'Example']), 180, y + 3, 24, { col: 'g1' });
-    lines.forEach((s, i) => { const last = i === lines.length - 1, yy = y + 64 + i * 42; B.text(s, 180, yy, { size: last ? size + 2 : size, bold: last ? 1 : 0, align: 'center' }); if (last) B.loop(180, yy - 9, Math.min(140, B.width(s, size + 2) / 2 + 18), 22); });
+    lines.forEach((s, i) => { const last = i === lines.length - 1, yy = y + 64 + i * 42; B.text(s, 180, yy, { size: fit(B, s, last ? size + 2 : size, 272), bold: last ? 1 : 0, align: 'center' }); if (last) B.loop(180, yy - 9, Math.min(140, B.width(s, size + 2) / 2 + 18), 22); });
     return y + h;
   };
-  const fit = (B, s, size, w) => { while (size > 19 && B.width(s, size) > w) size -= 1; return size; };
   const trap = (B, T, y, main, note) => { B.step(y); B.warn(54, y - 8); const m = typeof main === 'string' ? main : T(main); B.text(m, 92, y + 2, { size: fit(B, m, 27, 258), bold: 1 }); if (note) B.text(T(note), 92, y + 34, { size: fit(B, T(note), 22, 258) }); };
   const axes = (B, ox, oy, x0, x1, y0, y1) => { B.ink([[ox + x0, oy], [ox + x1, oy]], { w: 1.4, col: 'note', d: 0.2 }); B.ink([[ox, oy - y0], [ox, oy - y1]], { w: 1.4, col: 'note', d: 0.2 }); };
   const ellipse = (cx, cy, rx, ry, a0 = 0, a1 = 2 * PI) => { const P = []; for (let i = 0; i <= 36; i++) { const a = a0 + (a1 - a0) * i / 36; P.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); } return P; };
@@ -198,5 +198,6 @@
     } });
 
   L.forEach(x => SL.add(x));
+  SL.kit = { head, example, trap, axes, ellipse, fit }; // shared blocks for lessons3.js
   if (typeof module !== 'undefined') module.exports = L;
 })(this);

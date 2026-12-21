@@ -7,7 +7,7 @@
   const TAU = Math.PI * 2;
   const FONT = "'Pangolin', 'Segoe Print', 'Comic Sans MS', system-ui, sans-serif";
   /* glyphs the subset font lacks are drawn with the system font; √ is drawn by hand so its bar covers the radicand */
-  const ALT = /[αβγπₙ⁻ⁿ→←₀-₉ˣʸᵐ⁺∫⊥↔∈′]/, GREEK = /[αβγπ]/;
+  const ALT = /[αβγπₙ⁻ⁿ→←₀-₉ˣʸᵐᶜ⁺∫⊥↔∈′✓]/, GREEK = /[αβγπ]/;
   const PAGE_W = 360;
 
   function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -100,7 +100,7 @@
     for (let i = 0; i < ch.length; i++) {
       const tilt = (r() - 0.5) * 0.07, bob = (r() - 0.5) * size * 0.06, part = Math.min(1, Math.max(0, shown - i));
       if (part > 0 && ch[i] === '√') {
-        let j = i + 1, rw = 0; while (j < ch.length && !/[\s)+=:;,−-]/.test(ch[j])) rw += W[j++];
+        let j = i + 1, rw = 0; if (ch[j] === '(') { while (j < ch.length && ch[j] !== ')') rw += W[j++]; if (j < ch.length) rw += W[j++]; } else while (j < ch.length && !/[\s)+=:;,−-]/.test(ch[j])) rw += W[j++];
         const s0 = size, top = y - s0 * 0.78, P = [[cx + s0 * 0.02, y - s0 * 0.32], [cx + s0 * 0.13, y - s0 * 0.38], [cx + s0 * 0.25, y + s0 * 0.04], [cx + s0 * 0.44, top], [cx + W[i] + rw + s0 * 0.04, top]];
         inkDraw(ctx, C, P, { w: Math.max(1.6, s0 * (bold ? 0.075 : 0.06)), amp: 0.5, col: o.col === 'acc' ? 'acc' : bold ? 'ink' : 'note' }, part, seed + i, boil);
       } else if (part > 0) {
