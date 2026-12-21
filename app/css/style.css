@@ -249,8 +249,9 @@ figure[data-testid=figure] svg { max-width: 100%; height: auto; }
 [data-block=result]::before { position: absolute; left: 14px; top: 12px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 1.1rem; }
 [data-block=result][data-ok=true] { background: var(--ok-soft); color: var(--ok); }
 [data-block=result][data-ok=true]::before { content: "✓"; background: var(--ok); color: var(--surface); }
-[data-block=result][data-ok=false] { background: var(--bad-soft); color: var(--bad); }
-[data-block=result][data-ok=false]::before { content: "✗"; background: var(--bad); color: var(--surface); }
+/* a miss is not a shame: calm amber and an arrow forward, no red cross */
+[data-block=result][data-ok=false] { background: var(--warn-soft); color: var(--text); }
+[data-block=result][data-ok=false]::before { content: "→"; background: var(--warn); color: var(--surface); }
 [data-block=next] { position: sticky; bottom: 0; z-index: 5; margin: 16px -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 30%); }
 [data-block=next] button { min-height: 60px; font-size: 1.2rem; margin: 0; }
 [data-block=review] { margin-top: 24px; padding-top: 8px; border-top: 1px dashed var(--line); }
@@ -303,3 +304,23 @@ thead:not(:has(th:not(:empty))) { display: none; }
 /* second-language view of a task: a quiet text button, not a second call to action */
 button.link { background: none; border: 0; box-shadow: none; padding: 4px 0; min-height: 0; color: var(--accent); text-decoration: underline; font-weight: 500; width: auto; }
 [data-testid=alt-q] { color: var(--muted); margin-top: -6px; }
+
+/* topic map: three states, each with a mark as well as a colour */
+.tmap { list-style: none; padding: 0; margin: 6px 0 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+.tmap li > button { width: auto; margin: 0; min-height: 40px; padding: 6px 12px; border-radius: 99px; font-size: .95rem; font-weight: 500; }
+.tmap li[data-m=mastered] > button { background: var(--ok-soft); border-color: var(--ok); color: var(--text); }
+.tmap li[data-m=progress] > button { background: var(--surface); border: 1px dashed var(--accent); color: var(--text); }
+.tmap li[data-m=review] > button { background: var(--warn-soft); border-color: var(--warn); color: var(--text); }
+.tmap li[data-m] > button::before, .tmap-legend span::before { margin-right: 6px; font-weight: 800; }
+.tmap li[data-m=mastered] > button::before, .tmap-legend [data-m=mastered]::before { content: "✓"; color: var(--ok); }
+.tmap li[data-m=progress] > button::before, .tmap-legend [data-m=progress]::before { content: "◐"; color: var(--accent); }
+.tmap li[data-m=review] > button::before, .tmap-legend [data-m=review]::before { content: "↻"; color: var(--warn); }
+.tmap-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: .9rem; }
+[data-testid=topic-map] h3 { font-size: .95rem; margin: 12px 0 0; }
+[data-testid=topic-map] h3 small { color: var(--muted); font-weight: 500; }
+[data-testid=self] p { font-size: 1.1rem; }
+[data-block=stuck] { background: var(--accent-soft); border-radius: var(--radius); padding: 12px 14px; }
+[data-block=stuck] button { margin: 6px 0; }
+[data-testid=other] { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 14px; margin-bottom: 12px; }
+.social { display: flex; gap: 18px; justify-content: center; }
+.toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 28px); transform: translateX(-50%); max-width: 90vw; margin: 0; padding: 10px 16px; border-radius: 99px; background: var(--text); color: var(--bg); font-size: .95rem; z-index: 50; box-shadow: var(--shadow); }

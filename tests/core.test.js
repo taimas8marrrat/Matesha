@@ -347,3 +347,23 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
   assert.strictEqual(C.gapTo({ goal: ['ent'], deadline: '2027-06-10' }, '2027-01-01', 16), 16);
   assert.strictEqual(C.weekDays({ '2027-01-07': true, '2027-01-05': true, '2026-12-30': true }, '2027-01-07'), 2);
   console.log('OK stage, exam-aware spacing, week days'); }
+{ // progress map, self comparison, learning metrics
+  const S = { topic: {}, goal: ['gaps'], grade: 9 };
+  for (let i = 0; i < 10; i++) C.answer(S, 'order', i < 4, false, '2026-12-01', 'calc');
+  assert.strictEqual(C.selfCompare(S.topic.order), null, 'needs 20 answers');
+  for (let i = 0; i < 10; i++) C.answer(S, 'order', i < 8, false, '2026-12-02', i % 2 ? 'word' : 'calc');
+  assert.deepStrictEqual(C.selfCompare(S.topic.order), { was: 4, now: 8 });
+  assert.strictEqual(S.met.fresh.n, 1, 'word is a new type once');
+  C.answer(S, 'order', true, false, '2026-12-12', 'calc');
+  assert.deepStrictEqual(S.met.late, { n: 1, ok: 1 }, 'right after 10 days away');
+  C.answer(S, 'order', true, true, '2026-12-20', 'calc');
+  assert.deepStrictEqual(S.met.late, { n: 2, ok: 1 }, 'a hinted answer is not counted as right');
+  assert.strictEqual(C.mapState3(undefined, '2026-12-20'), null);
+  assert.strictEqual(C.mapState3({ hist: [1], mastered: false }, '2026-12-20'), 'progress');
+  assert.strictEqual(C.mapState3({ hist: [1], mastered: true, due: '2026-12-25' }, '2026-12-20'), 'mastered');
+  assert.strictEqual(C.mapState3({ hist: [1], mastered: true, due: '2026-12-19' }, '2026-12-20'), 'review');
+  const log = { '2026-12-01': { n: 10, ok: 4 }, '2026-12-05': { n: 3, ok: 2 }, '2026-12-10': { n: 10, ok: 8 } };
+  assert.deepStrictEqual(C.selfAll(log), { was: 4, now: 8, from: '2026-12-01' });
+  assert.strictEqual(C.selfAll({ '2026-12-01': { n: 12, ok: 4 } }), null, 'one day cannot be compared with itself');
+  console.log('OK topic map, self comparison, metrics');
+}

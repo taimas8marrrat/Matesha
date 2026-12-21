@@ -43,6 +43,18 @@
     const t = rec(S, id), good = ok && !hinted;
     // a right "is this correct?" answer is a coin flip, so it proves nothing
     if (kind === 'check' && ok) return t;
+    /* metrics of real learning, kept on the device only: right after a week or more away from the topic,
+       and right on a task type the learner meets in this topic for the first time */
+    if (kind !== 'check') {
+      const m = (S.met ||= { late: { n: 0, ok: 0 }, fresh: { n: 0, ok: 0 } }), last = t.hd && t.hd.length ? t.hd[t.hd.length - 1] : null;
+      if (last && daysBetween(last, today) >= 7) { m.late.n++; if (good) m.late.ok++; }
+      const ks = (t.ks ||= [...(t.kinds || [])]), k = kind || 'calc';
+      if (t.hist.length && !ks.includes(k)) { m.fresh.n++; if (good) m.fresh.ok++; }
+      if (!ks.includes(k)) ks.push(k);
+      // the learner against themselves: the first 10 answers in a topic are kept, the latest 10 roll on
+      const f = (t.f ||= { n: 0, ok: 0 }); if (f.n < 10) { f.n++; if (good) f.ok++; }
+      t.r = [...(t.r || []), good ? 1 : 0].slice(-10); t.cnt = (t.cnt || 0) + 1;
+    }
     t.hist = [...t.hist, good ? 1 : 0].slice(-8);
     // task types and days are counted over the same last 8 answers as the mastery rule
     t.hk = [...(t.hk || []), good ? kind || 'x' : null].slice(-8); t.hd = [...(t.hd || []), today].slice(-8);
@@ -56,6 +68,17 @@
     return t;
   }
 
+  /* "was 4 of 10, now 8 of 10": only once the first 10 and the latest 10 answers do not overlap */
+  const selfCompare = t => (t && t.f && t.f.n >= 10 && (t.cnt || 0) >= 20 && t.r && t.r.length >= 10 ? { was: t.f.ok, now: t.r.reduce((a, b) => a + b, 0) } : null);
+  /* the same over all topics, from the day log: the first study days against the latest, 10+ tasks each */
+  function selfAll(log) {
+    const days = Object.keys(log || {}).sort(), take = list => { let n = 0, ok = 0, i = 0; for (; i < list.length && n < 10; i++) { n += log[list[i]].n || 0; ok += log[list[i]].ok || 0; } return { n, ok, used: i }; };
+    const a = take(days), b = take([...days].reverse());
+    if (a.n < 10 || b.n < 10 || a.used + b.used > days.length) return null;
+    return { was: Math.round(10 * a.ok / a.n), now: Math.round(10 * b.ok / b.n), from: days[0] };
+  }
+  /* the topic map has three states: mastered, in progress, time to review */
+  const mapState3 = (r, today) => (!r ? null : r.mastered ? (r.due && r.due <= today ? 'review' : 'mastered') : r.assumed && !r.hist.length ? 'mastered' : r.hist.length ? 'progress' : null);
   const known = (S, id) => !!(S.topic[id] && (S.topic[id].mastered || S.topic[id].assumed));
   /* the root of a problem: the deepest prerequisite that is not known yet */
   function rootGap(S, topics, id, seen = new Set()) {
@@ -150,7 +173,7 @@
     return { review: Math.round(5 * k), learn: Math.round(8 * k), weak: Math.max(2, Math.round(3 * k)), comeback: false };
   }
 
-  const api = { mockMissed, INTERVALS, gapTo, STAGES, stage, weekDays, hours: Value.hours, coreSet, focus, dayStr, addDays, daysBetween, value, check, rec, accuracy, answer, known, rootGap, path, forecast, placementNext, placementLevel, streak, rank, mission };
+  const api = { selfCompare, selfAll, mapState3, mockMissed, INTERVALS, gapTo, STAGES, stage, weekDays, hours: Value.hours, coreSet, focus, dayStr, addDays, daysBetween, value, check, rec, accuracy, answer, known, rootGap, path, forecast, placementNext, placementLevel, streak, rank, mission };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
 
