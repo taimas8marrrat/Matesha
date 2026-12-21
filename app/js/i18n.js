@@ -176,6 +176,7 @@
     easier: ['Попроще', 'Оңайырақ', 'An easier one'], stuckQ: ['Несколько ошибок подряд — это нормально на новом. Что поможет?', 'Жаңа тақырыпта қатарынан бірнеше қате — қалыпты жағдай. Не көмектеседі?', 'A few misses in a row is normal with something new. What would help?'],
     pause: ['Пауза 10 минут', '10 минут үзіліс', '10-minute break'], otherWay: ['Другое объяснение', 'Басқаша түсіндіру', 'Explain differently'], smallStep: ['Шаг меньше', 'Кішірек қадам', 'Smaller step'],
     pauseMsg: ['Пауза — часть учёбы: мозг закрепляет, пока ты отдыхаешь. Вернись через 10–15 минут.', 'Үзіліс — оқудың бір бөлігі: демалғанда ми бекітеді. 10–15 минуттан кейін орал.', 'A break is part of learning: the brain consolidates while you rest. Come back in 10–15 minutes.'],
+    slogan: ['Найди пробел. Закрой. Иди дальше.', 'Олқылықты тап. Жап. Алға бас.', 'Find the gap. Close it. Move on.'], cardTopic: ['Тема освоена', 'Тақырып меңгерілді', 'Topic mastered'], cardStage: ['Новый этап', 'Жаңа кезең', 'New stage'], imgSaved: ['Картинка сохранена', 'Сурет сақталды', 'Image saved'],
     otherH: ['По-другому', 'Басқаша', 'Another way'],
   };
   window.I18N = { t: (k, i) => (D[k] ? D[k][i] : k), has: k => k in D, errKeys: () => Object.keys(D).filter(k => k.startsWith('e_')).map(k => k.slice(2)) };
