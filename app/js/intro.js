@@ -22,12 +22,8 @@
       p: ['Задачи по шаблонам, пробный ЕНТ не официальный. Застрял надолго, спроси человека.', 'Есептер үлгі бойынша, сынақ ҰБТ ресми емес. Ұзақ тұрып қалсаң, адамнан сұра.', "Tasks follow templates, the mock isn't the official test. Stuck for long? Ask a person."] },
     { pic: 'brand', slogan: true }
   ];
-  /* SLOGAN: not chosen yet. The owner picks one of these (or their own) before release */
-  const SLOGANS = [
-    ['Понимать, а не зубрить.', 'Жаттама, түсін.', 'Understand, don’t cram.'],
-    ['Найди пробел. Закрой. Иди дальше.', 'Олқылықты тап. Жап. Алға бас.', 'Find the gap. Close it. Move on.'],
-    ['Математика растёт вместе с тобой.', 'Математика сенімен бірге өседі.', 'Maths that grows with you.']
-  ];
+  /* slogan chosen by the owner 2026-12-21 */
+  const SLOGAN = ['Найди пробел. Закрой. Иди дальше.', 'Олқылықты тап. Жап. Алға бас.', 'Find the gap. Close it. Move on.'];
   const ICON = '<svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#1f8a65"/><g transform="translate(256 256) scale(0.92) translate(-297 -250)"><path d="M96 286l52-26 70 136 96-280h110" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/><path d="M218 396c-14 22-36 34-60 38M218 396c4 24 0 44-12 62M218 396c18 14 38 20 58 20" fill="none" stroke="#bde8c8" stroke-width="12" stroke-linecap="round"/><path d="M424 116c0-46 30-74 74-74 0 46-30 74-74 74z" fill="#9be38a"/><path d="M424 116c-6-34-34-54-66-52 2 34 30 56 66 52z" fill="#c8f2b8"/></g></svg>';
 
   const pics = {
@@ -55,14 +51,14 @@
   const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let open = false;
 
-  /* opts: { lang, theme: 'light'|'dark'|null, setTheme(t), done(), demo } */
+  /* opts: { lang, theme: 'light'|'dark'|null, setTheme(t), done() } */
   function start(opts) {
     if (open) return; open = true;
     const l = opts.lang, n = SLIDES.length + 1, root = document.createElement('div');
-    let slogan = Math.max(0, Math.min(SLOGANS.length - 1, opts.slogan || 0)), cur = -1;
+    let cur = -1;
     const sys = () => (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     let theme = opts.theme || sys();
-    const sloganSlide = () => `<div class="pic">${pics.brand()}</div><p class="name">Matesha</p><h2 data-slogan>${esc(SLOGANS[slogan][l])}</h2>${opts.demo ? `<button type="button" class="draft" data-i="slogan">Слоган: вариант ${slogan + 1} из ${SLOGANS.length} · сменить</button>` : ''}`;
+    const sloganSlide = () => `<div class="pic">${pics.brand()}</div><p class="name">Matesha</p><h2 data-slogan>${esc(SLOGAN[l])}</h2>`;
     root.className = 'intro'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Matesha');
     root.innerHTML = `<div class="i-top"><div class="i-dots">${Array.from({ length: n }, () => '<u><b></b></u>').join('')}</div><button type="button" class="i-skip" data-i="skip">${esc(UI.skip[l])}</button></div>
       <div class="i-track" tabindex="-1">${SLIDES.map((s, i) => `<section class="i-slide${s.slogan ? ' brand-s' : ''}" data-pic="${s.pic}" aria-roledescription="slide" aria-label="${i + 1} / ${n}">${s.slogan ? sloganSlide() : `<div class="pic">${pics[s.pic](l)}</div><h2>${esc(s.h[l])}</h2><p>${esc(s.p[l])}</p>`}</section>`).join('')}
@@ -97,7 +93,6 @@
       if (a === 'next') return cur === n - 1 ? close() : goTo(cur + 1);
       if (a === 'skip') return goTo(n - 1);
       if (a === 'theme') return setT(b.dataset.v, true);
-      if (a === 'slogan') { slogan = (slogan + 1) % SLOGANS.length; slides[SLIDES.length - 1].innerHTML = sloganSlide(); }
     });
     window.addEventListener('resize', () => { if (open) track.scrollTo({ left: cur * track.clientWidth }); });
     show(0);
@@ -155,5 +150,5 @@
     ['[data-testid=nav-progress]', ['Прогресс и настройки. Этот тур тоже там.', 'Үлгерім мен баптаулар. Бұл тур да сонда.', 'Progress and settings. This tour lives there too.']]
   ].map(([sel, text]) => ({ el: () => { const e = document.querySelector(sel); return e && e.getClientRects().length ? e : null; }, text }));
 
-  window.Intro = { start, tour: (l, done) => tour(TOUR, l, done), isOpen: () => open, SLOGANS };
+  window.Intro = { start, tour: (l, done) => tour(TOUR, l, done), isOpen: () => open, SLOGAN };
 })();
