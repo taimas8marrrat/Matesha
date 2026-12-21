@@ -370,7 +370,7 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
 
 /* sketchnote lessons: every lesson builds in every language, its topics exist, its mistake links point at real steps */
 {
-  const Sketch = require('../app/js/sketch.js'), SL = require('../app/js/lessons.js'); require('../app/js/lessons2.js');
+  const Sketch = require('../app/js/sketch.js'), SL = require('../app/js/lessons.js'); require('../app/js/lessons2.js'); require('../app/js/lessons3.js');
   const ids = new Set(TOPICS.map(x => x.id));
   for (const x of SL.LIST) {
     for (const lang of [0, 1, 2]) {
