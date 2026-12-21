@@ -405,10 +405,12 @@
     return `<h2>${t('calibT')}</h2><p data-testid="calib">${t('conf_sure')}: ${t('rightW')} ${pc(c.sure)} (${c.sure.n})<br>${t('conf_unsure')}: ${t('rightW')} ${pc(c.unsure)} (${c.unsure.n})</p>${over ? `<p><small>${t('calibOver')}</small></p>` : under ? `<p><small>${t('calibUnder')}</small></p>` : ''}`;
   };
   /* sharing is always the learner's own tap: plain text with no name and no scores, through the phone's share sheet,
-     or copied when there is none (the Android app's web view) */
+     in the Android app through the Capacitor Share plugin, otherwise copied */
   const APP_URL = 'https://taimas8marrrat.github.io/Matesha/';
   const toast = msg => { const el = document.createElement('p'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = msg; document.body.appendChild(el); setTimeout(() => el.remove(), 2600); };
   async function share(text) {
+    const ns = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
+    if (ns) { try { await ns.share({ text: `${text}\n${APP_URL}`, dialogTitle: t('shareBtn') }); return; } catch (e) { if (/cancel/i.test(String(e && e.message))) return; } }   // Android app: the system share sheet
     try { if (navigator.share) { await navigator.share({ text, url: APP_URL }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(`${text}\n${APP_URL}`); toast(t('copied')); } catch (e) { toast(text); }
   }
