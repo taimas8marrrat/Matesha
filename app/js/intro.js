@@ -147,7 +147,7 @@
     ['[data-testid=nav-lib]', ['Все темы: с 4 класса до вуза.', 'Барлық тақырып: 4-сыныптан ЖОО-ға дейін.', 'All topics, from grade 4 to university.']],
     ['[data-testid=nav-exam]', ['Пробный ЕНТ. Новый вариант каждую неделю.', 'Сынақ ҰБТ. Апта сайын жаңа нұсқа.', 'Mock UNT. A new version every week.']],
     ['[data-testid=nav-planTab]', ['План до экзамена по твоей скорости.', 'Емтиханға дейінгі жоспар, сенің жылдамдығыңмен.', 'Your plan to the exam, at your own speed.']],
-    ['[data-testid=nav-progress]', ['Прогресс и настройки. Этот тур тоже там.', 'Үлгерім мен баптаулар. Бұл тур да сонда.', 'Progress and settings. This tour lives there too.']]
+    ['.hero .gear', ['Настройки: язык, тема и копия данных.', 'Баптаулар: тіл, безендіру және деректер көшірмесі.', 'Settings: language, theme and your backup.']]
   ].map(([sel, text]) => ({ el: () => { const e = document.querySelector(sel); return e && e.getClientRects().length ? e : null; }, text }));
 
   window.Intro = { start, tour: (l, done) => tour(TOUR, l, done), isOpen: () => open, SLOGAN };

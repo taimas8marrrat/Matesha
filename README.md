@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/img/v41/banner.jpg" alt="Matesha. Найди пробел. Закрой. Иди дальше.">
+<img src="docs/img/v45/banner.jpg" alt="Matesha. Найди пробел. Закрой. Иди дальше.">
 
 ### [▶ Открыть Matesha в браузере](https://taimas8marrrat.github.io/Matesha/) · [⬇ Скачать APK](https://github.com/taimas8marrrat/Matesha/releases/latest/download/Matesha.apk)
 
@@ -18,24 +18,25 @@
 ## Экраны
 
 <p align="center">
-<img src="docs/img/v41/phone-light-today.jpg" width="200" alt="Сегодня">
-<img src="docs/img/v41/phone-light-lib.jpg" width="200" alt="Библиотека тем">
-<img src="docs/img/v41/phone-light-exam.jpg" width="200" alt="Пробный ЕНТ и график баллов">
-<img src="docs/img/v41/phone-dark-today.jpg" width="200" alt="Тёмная тема">
+<img src="docs/img/v45/phone-light-today.jpg" width="200" alt="Сегодня: тема, которую изучаешь сейчас">
+<img src="docs/img/v45/phone-light-lib.jpg" width="200" alt="Библиотека тем">
+<img src="docs/img/v45/phone-light-exam.jpg" width="200" alt="Пробный ЕНТ и график баллов">
+<img src="docs/img/v45/phone-light-settings.jpg" width="200" alt="Настройки: язык, тема, копия данных">
 </p>
 
 <p align="center">
-<img src="docs/img/v41/desktop-today.jpg" width="820" alt="Matesha на компьютере">
+<img src="docs/img/v45/desktop-today.jpg" width="620" alt="Matesha на компьютере">
+<img src="docs/img/v45/phone-dark-today.jpg" width="186" alt="Тёмная тема">
 </p>
 
 ## Интро при первом запуске
 
 <p align="center">
-<img src="docs/img/v41/intro.gif" width="260" alt="Интро: шесть слайдов и выбор темы">
-<img src="docs/img/v41/phone-light-tour.jpg" width="260" alt="Обучение по интерфейсу">
+<img src="docs/img/v45/intro.gif" width="260" alt="Интро: шесть слайдов и выбор темы">
+<img src="docs/img/v45/phone-light-tour.jpg" width="260" alt="Обучение по интерфейсу">
 </p>
 
-Шесть слайдов, честный слайд о минусах, выбор светлой или тёмной темы, потом короткий тур по интерфейсу. Тур и интро можно запустить снова в «Прогресс → Настройки и данные».
+Шесть слайдов, честный слайд о минусах, выбор светлой или тёмной темы, потом короткий тур по интерфейсу. Тур и интро можно запустить снова в настройках (шестерёнка вверху «Сегодня»).
 
 ## Запуск
 

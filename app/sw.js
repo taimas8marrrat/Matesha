@@ -1,5 +1,5 @@
 /* offline: network first, fall back to cache (also when the network is slower than TIMEOUT) */
-const CACHE = 'matesha-v44';
+const CACHE = 'matesha-v46';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css', 'js/map.js', 'js/content.js', 'js/gen.js', 'js/gen2.js', 'js/variants.js', 'js/drill.js', 'js/traps.js', 'js/topics3.js', 'js/topics4.js', 'js/topics5.js', 'js/stories.js', 'js/value.js', 'js/figures.js', 'js/exam.js', 'js/why.js', 'js/why2.js', 'js/core.js', 'js/tidy.js', 'js/ready.js', 'js/i18n.js', 'js/intro.js', 'js/app.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/icon.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => /^(matesha|math\u0069ka)-/.test(x) && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
