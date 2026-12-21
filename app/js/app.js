@@ -8,7 +8,7 @@
 
   const fresh = () => ({ app: 'matesha', v: 1, helped: false, ui: null, ready: false, name: '', grade: 9, goal: ['gaps'], deadline: C.addDays(C.dayStr(), 180), minutes: 30, perWeek: 5, why: '',
     level: null, topic: {}, days: {}, xp: 0, fixed: 0, mistakes: [], bosses: {}, notes: {}, links: [], history: [],
-    target: 35, alarmAt: '19:00', log: {}, review: { n: 0, ok: 0 }, errKinds: {}, cards: {}, exams: [], diag: [], plan: null, lastCheck: null, count: {}, selfErr: {}, calib: { sure: { n: 0, ok: 0 }, unsure: { n: 0, ok: 0 } } });
+    target: 35, alarmAt: '19:00', log: {}, review: { n: 0, ok: 0 }, errKinds: {}, cards: {}, exams: [], diag: [], plan: null, lastCheck: null, count: {}, selfErr: {}, calib: { sure: { n: 0, ok: 0 }, unsure: { n: 0, ok: 0 } }, intro: false, toured: false, theme: null });
   const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const valid = o => isObj(o) && o.app === 'matesha' && o.v === 1 && [null, ...LANGS].includes(o.ui) && Number.isFinite(o.grade) && Array.isArray(o.goal) && Number.isFinite(o.minutes) && o.minutes >= 5 && o.minutes <= 600 && Number.isFinite(Date.parse(o.deadline)) && [3, 5, 7].includes(o.perWeek)
     && Number.isFinite(o.xp) && isObj(o.topic) && Object.values(o.topic).every(t => isObj(t) && Array.isArray(t.hist)) && isObj(o.days) && isObj(o.bosses) && isObj(o.notes)
@@ -32,6 +32,9 @@
     r.calib = { sure: cc(r.calib?.sure), unsure: cc(r.calib?.unsure) };
     r.mockRetry = isObj(r.mockRetry) && dateOk(r.mockRetry.date) && Array.isArray(r.mockRetry.ids) ? { date: r.mockRetry.date, ids: r.mockRetry.ids.filter(id => ids.has(id)).slice(0, 6) } : null;
     if (typeof r.name !== 'string') r.name = ''; if (typeof r.why !== 'string') r.why = '';
+    /* saves from before the intro: these learners already know the app, so no intro and no tour */
+    if (!('intro' in o)) { r.intro = true; r.toured = true; }
+    if (!['light', 'dark'].includes(r.theme)) r.theme = null;
     return r;
   };
   try { const raw = localStorage.getItem(KEY) || localStorage.getItem('math' + 'ika-v1'), o = upgrade(JSON.parse(raw)); if (valid(o)) S = o; else { try { if (raw) localStorage.setItem(KEY + '.bak', raw); } catch (e) {} S = fresh(); } } catch (e) { S = fresh(); }
@@ -99,13 +102,27 @@
 
   const mockDue = () => { if (!S.goal.includes('ent')) return false; const last = S.exams.filter(e => e.kind === 'prof').at(-1); return !last || C.daysBetween(last.date, today()) >= 7; };
   function go(name, extra = {}) { clearInterval(timer); if (run) run.live = false; view = { name, ...extra }; render(); window.scrollTo(0, 0); }
+  /* theme: the learner's pick, or the phone's setting when there is none */
+  function applyTheme() {
+    const d = document.documentElement;
+    if (S.theme) d.dataset.theme = S.theme; else delete d.dataset.theme;
+    const dark = S.theme ? S.theme === 'dark' : window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+    document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = dark ? '#0e1613' : '#f1f8f4'; if (S.theme) m.removeAttribute('media'); });
+  }
+  /* first run: language, then the intro with the theme step, then setup. The tour comes the first time Today is shown */
+  function introNext() {
+    if (S.ui && !S.intro && !Intro.isOpen()) Intro.start({ lang: li(), theme: S.theme, demo: !!window.INTRO_DEMO, setTheme: v => { S.theme = v; applyTheme(); }, done: v => { S.theme = v; S.intro = true; save(); render(); } });
+    else if (S.intro && S.ready && !S.toured && view.name === 'today' && !Intro.isOpen()) setTimeout(() => { if (!S.toured && view.name === 'today' && !Intro.isOpen()) Intro.tour(li(), () => { S.toured = true; save(); }); }, 450);
+  }
   function render() {
+    applyTheme();
     if (S.ui && S.ready) Value.setPace(C.speed(S));
     document.documentElement.lang = S.ui || 'ru';
     document.body.dataset.view = !S.ui ? 'lang' : !S.ready && view.name !== 'quiz' ? 'setup' : view.name;
     $nav.hidden = !S.ready || view.name === 'quiz';
     $app.innerHTML = !S.ui ? langView() : view.name === 'quiz' ? (run && run.live ? quizView() : '') : !S.ready ? setupView() : Views[view.name]();
     $nav.innerHTML = ['today', 'lib', 'exam', 'planTab', 'progress'].map(n => btn('nav', `${ICONS[n]}<span>${t(n)}</span>`, n, `data-testid="nav-${n}" aria-label="${t(n)}" ${n === 'exam' ? `class="center" ${S.ready && mockDue() ? 'data-due="true"' : ''}` : ''} ${view.name === n ? 'aria-current="page"' : ''}`)).join('');
+    introNext();
   }
   const langView = () => `<h1>Matesha</h1><p>Выбери язык / Тілді таңда / Choose a language</p>${btn('lang', 'Русский', 'ru')}${btn('lang', 'Қазақша', 'kk')}${btn('lang', 'English', 'en')}`;
   const field = (label, html) => `<p><label>${label}<br>${html}</label></p>`;
@@ -493,12 +510,15 @@
         <h2>${t('levels')}</h2><ul>${S.diag.map(d => `<li>${esc(d.date)}: ${d.level ? Number(d.level) : t('below')}</li>`).join('') || `<li>${t('none')}</li>`}</ul>
         <h2>${t('badges')}</h2><ul>${badges().map(([id, got]) => `<li data-got="${got}">${got ? '🏅' : '🔒'} ${t(id)}</li>`).join('')}</ul>
         <p>${btn('nav', t('weekH'), 'week', 'data-testid="to-week"')}</p>
-        <details class="more" data-testid="settings"><summary>${t('settingsH')}</summary>
+        <details class="more" data-testid="settings" ${view.set ? 'open' : ''}><summary>${t('settingsH')}</summary>
         <p>${btn('nav', t('help'), 'help', 'data-testid="nav-help"')}</p>
+        <h2>${t('themeH')}</h2><p class="seg-row" role="radiogroup">${['', 'light', 'dark'].map(v => btn('theme', t('th_' + (v || 'auto')), v, `role="radio" data-testid="theme-${v || 'auto'}" aria-checked="${(S.theme || '') === v}"`)).join('')}</p>
+        <p>${btn('tour', t('tourAgain'), '', 'data-testid="tour-again"')} ${btn('intro', t('introAgain'), '', 'data-testid="intro-again"')}</p>
         <p>${btn('setup', t('setup'))} ${btn('placement', t('test'), '', 'data-testid="retake"')}</p><p>${LANGS.map(l => btn('lang', l.toUpperCase(), l)).join(' ')}</p>
         <h2>${t('links')}</h2><ul>${S.links.map((u, i) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a> ${btn('unlink', t('del'), i)}</li>`).join('')}</ul>
         <form data-form="link"><input name="url" type="url" placeholder="https://" required><button>${t('add')}</button></form>
-        <p>${btn('alarm', t('alarm'))} ${btn('export', t('exp'))}</p><p><label>${t('imp')} <input type="file" accept=".json" data-import></label></p></details>`;
+        <p>${btn('alarm', t('alarm'))} ${btn('export', t('exp'))}</p><p><label>${t('imp')} <input type="file" accept=".json" data-import></label></p>
+        <p>${btn('reset', t('resetAll'), '', 'data-testid="reset" class="danger"')}</p></details>`;
     }
   };
 
@@ -539,6 +559,11 @@
     // (sharing text now starts with the week summary)
     lang: a => { S.ui = a; save(); render(); }, nav: a => go(a), daily: startDaily, placement: startPlacement, setup: () => { S.ready = false; render(); }, cancelSetup: () => { S.ready = true; render(); },
     quick: startQuick,
+    theme: a => { S.theme = ['light', 'dark'].includes(a) ? a : null; view.set = true; save(); render(); },
+    tour: () => { S.toured = false; save(); go('today'); },
+    intro: () => { S.intro = false; S.toured = false; save(); go('today'); },
+    /* everything on this device goes, except the language; the old save stays in .bak like before an import */
+    reset: () => { if (!confirm(t('resetAsk'))) return; try { localStorage.setItem(KEY + '.bak', JSON.stringify(S)); } catch (e) {} S = { ...fresh(), ui: S.ui }; save(); go('today'); },
     later: () => { const [it] = run.items.splice(run.i, 1); it.sec = (it.sec || 0) + (Date.now() - run.at) / 1000; run.items.push(it); run.at = Date.now(); render(); },
     pick: a => { if (Date.now() - run.at > 350) submit(run.items[run.i].options[+a]); }, skip: () => { if (Date.now() - run.at > 350) submit(null); }, advance, hint: () => { run.hint++; render(); }, alt: () => { if (run) { run.alt = true; render(); } } /* stays on for the rest of the session */, conf: c => { if (run && !run.done && ['sure', 'unsure'].includes(c)) { run.conf = run.conf === c ? null : c; render(); } },
     grade: a => go('lib', { g: +a }), examples: a => { view.seed = +a; render(); }, flip: () => { view.open = true; render(); },
