@@ -139,16 +139,18 @@
   }
   const langView = () => `<h1>Matesha</h1><p>Выбери язык / Тілді таңда / Choose a language</p>${btn('lang', 'Русский', 'ru')}${btn('lang', 'Қазақша', 'kk')}${btn('lang', 'English', 'en')}`;
   const field = (label, html) => `<p><label>${label}<br>${html}</label></p>`;
+  /* first run asks only what the plan needs; the rest has sane defaults behind "More" (open when editing later) */
   const setupView = () => `<h1>${t('setup')}</h1><form data-form="setup">
     ${field(t('name'), `<input name="name" maxlength="20" required value="${esc(S.name)}">`)}
     ${field(t('grade'), `<select name="grade">${[4, 5, 6, 7, 8, 9, 10, 11, 12].map(g => `<option ${g === S.grade ? 'selected' : ''}>${g}</option>`).join('')}</select>`)}
     <fieldset><legend>${t('goal')}</legend>${['gaps', 'ent', 'uni'].map(g => `<label><input type="checkbox" name="goal" value="${g}" ${S.goal.includes(g) ? 'checked' : ''}> ${t('g_' + g)}</label>`).join(' ')}</fieldset>
     ${field(t('deadline'), `<input type="date" name="deadline" required min="${today()}" value="${S.deadline}">`)}
     ${field(t('minutes'), `<input type="number" name="minutes" min="10" max="240" required value="${S.minutes}">`)}
+    <details class="more" data-testid="setup-more" ${S.level !== null || S.xp ? 'open' : ''}><summary>${t('moreSet')}</summary>
     ${field(t('perWeek'), `<select name="perWeek">${[3, 5, 7].map(n => `<option ${n === S.perWeek ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
     ${field(t('target'), `<input type="number" name="target" min="5" max="50" value="${S.target}">`)}
     ${field(t('alarmAt'), `<input type="time" name="alarmAt" value="${S.alarmAt}">`)}${LN() ? `<label><input type="checkbox" name="remind" data-testid="remind" ${S.remind !== false ? 'checked' : ''}> ${t('remindOn')}</label>` : ''}
-    ${field(t('why'), `<input name="why" maxlength="200" value="${esc(S.why)}">`)}
+    ${field(t('why'), `<input name="why" maxlength="200" value="${esc(S.why)}">`)}</details>
     <button data-testid="save-setup">${t('save')}</button> ${S.level !== null || S.xp ? `<button type="button" data-action="cancelSetup" data-testid="cancel-setup">${t('cancel')}</button>` : ''}</form>`;
 
   /* after 23:00 and before 5:00 the app suggests sleep: memory needs it more than one more session */

@@ -81,9 +81,11 @@
       skipB.hidden = i === n - 1;
       root.classList.toggle('mid', i >= n - 2);
     };
-    const goTo = i => { i = Math.max(0, Math.min(n - 1, i)); track.scrollTo({ left: i * track.clientWidth, behavior: reduced() ? 'auto' : 'smooth' }); show(i); };
+    /* while the track glides to a slide, its scroll events must not pull the index back (fast taps on Next) */
+    let lockUntil = 0;
+    const goTo = i => { i = Math.max(0, Math.min(n - 1, i)); lockUntil = Date.now() + 600; track.scrollTo({ left: i * track.clientWidth, behavior: reduced() ? 'auto' : 'smooth' }); show(i); };
     let raf;
-    track.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => show(Math.round(track.scrollLeft / Math.max(1, track.clientWidth)))); }, { passive: true });
+    track.addEventListener('scroll', () => { if (Date.now() < lockUntil) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => show(Math.round(track.scrollLeft / Math.max(1, track.clientWidth)))); }, { passive: true });
     const close = () => { open = false; document.removeEventListener('keydown', key); root.classList.add('out'); document.body.classList.remove('intro-on'); setTimeout(() => root.remove(), reduced() ? 0 : 320); opts.done(picked ? theme : null); };
     const key = e => { if (e.key === 'ArrowRight') goTo(cur + 1); else if (e.key === 'ArrowLeft') goTo(cur - 1); else if (e.key === 'Escape' && cur < n - 1) goTo(n - 1); };
     document.addEventListener('keydown', key);
