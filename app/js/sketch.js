@@ -7,7 +7,7 @@
   const TAU = Math.PI * 2;
   const FONT = "'Pangolin', 'Segoe Print', 'Comic Sans MS', system-ui, sans-serif";
   /* glyphs the subset font lacks are drawn with the system font; √ is drawn by hand so its bar covers the radicand */
-  const ALT = /[αβγπₙ⁻ⁿ→←₀-₉]/, GREEK = /[αβγπ]/;
+  const ALT = /[αβγπₙ⁻ⁿ→←₀-₉ˣʸᵐ⁺∫⊥↔∈′]/, GREEK = /[αβγπ]/;
   const PAGE_W = 360;
 
   function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
