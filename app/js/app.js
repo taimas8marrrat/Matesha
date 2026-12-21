@@ -8,7 +8,7 @@
 
   const fresh = () => ({ app: 'matesha', v: 1, helped: false, ui: null, ready: false, name: '', grade: 9, goal: ['gaps'], deadline: C.addDays(C.dayStr(), 180), minutes: 30, perWeek: 5, why: '',
     level: null, topic: {}, days: {}, xp: 0, fixed: 0, mistakes: [], bosses: {}, notes: {}, links: [], history: [],
-    target: 35, alarmAt: '19:00', log: {}, review: { n: 0, ok: 0 }, errKinds: {}, cards: {}, exams: [], diag: [], plan: null, lastCheck: null, count: {}, selfErr: {}, calib: { sure: { n: 0, ok: 0 }, unsure: { n: 0, ok: 0 } } });
+    target: 35, alarmAt: '19:00', log: {}, review: { n: 0, ok: 0 }, errKinds: {}, cards: {}, exams: [], diag: [], plan: null, lastCheck: null, count: {}, selfErr: {}, calib: { sure: { n: 0, ok: 0 }, unsure: { n: 0, ok: 0 } }, met: { late: { n: 0, ok: 0 }, fresh: { n: 0, ok: 0 } }, group: null });
   const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const valid = o => isObj(o) && o.app === 'matesha' && o.v === 1 && [null, ...LANGS].includes(o.ui) && Number.isFinite(o.grade) && Array.isArray(o.goal) && Number.isFinite(o.minutes) && o.minutes >= 5 && o.minutes <= 600 && Number.isFinite(Date.parse(o.deadline)) && [3, 5, 7].includes(o.perWeek)
     && Number.isFinite(o.xp) && isObj(o.topic) && Object.values(o.topic).every(t => isObj(t) && Array.isArray(t.hist)) && isObj(o.days) && isObj(o.bosses) && isObj(o.notes)
@@ -30,6 +30,8 @@
     r.target = Number.isFinite(+r.target) ? Math.min(50, Math.max(5, Math.round(+r.target))) : 35; r.fixed = Number.isFinite(+r.fixed) ? Math.max(0, Math.round(+r.fixed)) : 0;
     const cc = x => ({ n: Math.max(0, Math.round(+x?.n || 0)), ok: Math.max(0, Math.round(+x?.ok || 0)) });
     r.calib = { sure: cc(r.calib?.sure), unsure: cc(r.calib?.unsure) };
+    r.met = { late: cc(r.met?.late), fresh: cc(r.met?.fresh) };
+    r.group = isObj(r.group) && dateOk(r.group.from) ? { n: Math.min(5, Math.max(1, Math.round(+r.group.n) || 2)), from: r.group.from } : null;
     r.mockRetry = isObj(r.mockRetry) && dateOk(r.mockRetry.date) && Array.isArray(r.mockRetry.ids) ? { date: r.mockRetry.date, ids: r.mockRetry.ids.filter(id => ids.has(id)).slice(0, 6) } : null;
     if (typeof r.name !== 'string') r.name = ''; if (typeof r.why !== 'string') r.why = '';
     return r;
@@ -131,7 +133,9 @@
     const current = path[0]?.id;
     const reviewIds = due().length ? due() : Object.keys(S.topic).filter(id => S.topic[id].mastered);
     // spaced review first: it is the most useful part and the one a tired learner skips
-    const items = [...cycle(reviewIds, Math.min(m.review, Math.max(3, reviewIds.length * 2))), ...S.mistakes.slice(0, 2).map(id => typed(id, { fix: true })), ...cycle(current ? [current] : [], m.learn), ...cycle(weak().filter(id => id !== current), m.weak)];
+    /* a new topic starts with a check of its base: two tasks on the weakest prerequisite, if there is one */
+    const isNew = current && !(S.topic[current]?.hist.length), base = isNew && C.rootGap(S, TOPICS, current);
+    const items = [...cycle(reviewIds, Math.min(m.review, Math.max(3, reviewIds.length * 2))), ...S.mistakes.slice(0, 2).map(id => typed(id, { fix: true })), ...(base && G[base] ? cycle([base], 2) : []), ...cycle(current ? [current] : [], m.learn), ...cycle(weak().filter(id => id !== current), m.weak)];
     if (!items.length) items.push(...cycle(TOPICS.filter(x => playable(x.id)).map(x => x.id), 8));
     const mr = S.mockRetry;
     if (mr && Array.isArray(mr.ids) && typeof mr.date === 'string' && mr.date <= today()) { items.unshift(...mr.ids.filter(id => G[id]).slice(0, 4).map(id => typed(id, { fix: true }))); S.mockRetry = null; }
@@ -198,6 +202,7 @@
   const altLang = it => (!run || ['exam', 'placement'].includes(run.kind) || !Array.isArray(it.q) || !it.q[altIdx()] || it.q[altIdx()] === tx(it.q) ? ''
     : run.alt ? `<p data-testid="alt-q" lang="${LANGS[altIdx()]}"><small>${Array.isArray(topic(it.id)?.name) ? `<strong>${esc(topic(it.id).name[altIdx()])}</strong> · ` : ''}${fmt(it.q[altIdx()])}</small></p>` : `<p>${btn('alt', t('altLang'), '', 'data-testid="alt" class="link"')}</p>`);
   const scaf = it => {
+    if (it.easy && run && !['placement', 'exam'].includes(run.kind) && it.steps && it.steps.length >= 2) return 1;   // the smaller step: the first move is given
     if (!run || run.lesson !== it.id || ['placement', 'exam', 'prove'].includes(run.kind) || C.known(S, it.id) || !it.steps || it.steps.length < 2) return 0;
     const lvl = run.fade || 1, n = it.steps.length;
     return lvl === 1 ? n - 1 : lvl === 2 ? Math.floor(n / 2) : 0;
@@ -211,6 +216,7 @@
     if (run.kind !== 'placement' && scaf(it)) { run.hint = Math.max(run.hint, 1); if (ok && !helped) run.fade = (run.fade || 1) + 1; }
     run.done = { ok, input, conf: input !== null ? run.conf : null };
     if (ok) run.ok++;
+    run.row = ok ? 0 : (run.row || 0) + 1;   // misses in a row: after 3 the app offers a break, another explanation or a smaller step
     if (run.kind !== 'placement') C.log(S, today(), ok, (Date.now() - run.at) / 1000, run.hint > 0);
     if (run.kind === 'placement') { (run.seen[it.id] ||= []).push(ok); const r = (run.results[it.grade] ||= { ok: 0, n: 0 }); r.n++; if (ok) r.ok++; return advance(); }
     const before = C.rec(S, it.id);
@@ -230,7 +236,7 @@
   /* a flash card's "I knew it" is confirmed by one task: self-rating alone tends to overestimate what is known */
   const setCard = (id, knew) => { const box = knew ? Math.min((S.cards[id]?.box ?? -1) + 1, 4) : 0; S.cards[id] = { box, due: C.addDays(today(), knew ? C.INTERVALS[box] : 1) }; save(); };
   function advance() {
-    run.done = null; run.hint = 0; run.step = 0; run.tag = null; run.conf = null; run.i++; run.at = Date.now();
+    run.done = null; run.hint = 0; run.step = 0; run.tag = null; run.conf = null; run.other = false; run.i++; run.at = Date.now();
     if (run.kind === 'cardcheck' && run.i >= run.items.length) { setCard(run.card, run.items[0] && run.ok > 0); run.live = false; return go('cards'); }
     if (run.i < run.items.length) return render();
     if (run.kind === 'placement') {
@@ -295,12 +301,17 @@
       ${shownSteps}${a || silent || it.kind === 'check' ? '' : `<div data-block="conf" role="group" aria-label="${t('confQ')}"><small>${t('confQ')}</small> ${['sure', 'unsure'].map(c => btn('conf', t('conf_' + c), c, `data-testid="conf-${c}" aria-pressed="${run.conf === c}"`)).join(' ')}</div>`}
       <div data-block="answer" role="group" data-count="${it.options ? it.options.length : 0}">${input}</div>${hints}
       ${a ? `<div data-block="result" data-ok="${a.ok}"><p role="status" data-testid="result"><strong>${t('resultH')}: ${a.ok ? t('right') : (it.kind === 'check' ? t('wrongShort') : `${t('wrong')} ${optionLabel(it.a)}`)}</strong>${it.kind === 'check' ? `<br>${t(it.a === 'yes' ? 'checkYes' : 'checkNo')}` : ''}${a.conf === 'sure' && !a.ok ? `<br><span data-testid="conf-note">${t('confWrong')}</span>` : a.conf === 'unsure' && a.ok ? `<br><span data-testid="conf-note">${t('confLucky')}</span>` : ''}</p></div>
+        ${!a.ok && run.row >= 3 && !silent ? `<div data-block="stuck" data-testid="stuck"><p>${t('stuckQ')}</p><p>${btn('pause', t('pause'), '', 'data-testid="pause"')} ${btn('otherWay', t('otherWay'), '', 'data-testid="other-way"')} ${btn('easier', t('smallStep'), '', 'data-testid="small-step"')}</p></div>` : ''}
         <div data-block="next">${btn('advance', t('next'), '', 'data-testid="next"')}</div>
-        <div data-block="review">${a.ok ? solution(it) : review(it, x, a)}</div>`
+        <div data-block="review">${run.other && !a.ok ? otherWay(x) : ''}${a.ok ? solution(it) : review(it, x, a)}</div>
+        ${silent || ['trap', 'check'].includes(it.kind) || !['num', 'choice', 'set'].includes(it.type) ? '' : `<p class="social" data-testid="social">${btn('explain', t('explainFriend'), '', 'class="link" data-testid="explain"')} ${btn('together', t('together'), '', 'class="link" data-testid="together"')}</p>`}`
       : `<div data-block="secondary">${silent ? '' : btn('hint', t('hint'))} ${btn('skip', t('dunno'), '', 'data-testid="skip"')}</div>`}
       <div data-block="exit">${run.kind === 'placement' && !S.ready ? '' : btn('leave', t('leave'))}</div>`;
   }
   const why = id => { const w = root_Why[id]; if (!w) return null; const i = Math.max(0, LANGS.indexOf(S.ui || 'ru')); return [w[i], w[3 + i]]; };
+  /* another way in, after several misses: the plain-words version, why it works and one worked example with other numbers */
+  const otherWay = x => { const ex = window.Tidy.tidy(G[x.id](seeded(7 + (run.i || 0)))), w = why(x.id);
+    return `<section data-testid="other"><h2>${t('otherH')}</h2><p>${esc(tx(x.simple))}</p>${w ? `<p>${esc(w[0])}</p>` : ''}<p><strong>${t('example')}:</strong> ${fmt(tx(ex.q))}</p>${figure(ex)}<ol>${ex.steps.map(v => `<li>${fmt(tx(v))}</li>`).join('')}</ol><p>= ${fmt(ex.a)}</p></section>`; };
   const solution = it => (it.steps.length ? `<details><summary>${t('solution')}</summary>${it.steps.map(v => `<p>${fmt(tx(v))}</p>`).join('')}</details>` : '');
   /* a wrong answer is taken apart: what probably happened, then the solution one step at a time, then a twin task */
   function review(it, x, a) {
@@ -313,7 +324,7 @@
       ${cause ? `<p><strong>${t('e_' + cause)}</strong></p>` : a.input === null ? '' : run.tag ? `<p>${t('tag_' + run.tag)}</p>` : `<p>${t('whereQ')} ${['read', 'rule', 'calc'].map(k => btn('tag', t('s_' + k), k)).join(' ')}</p>`}
       <ol>${steps.slice(0, shown).map(v => `<li>${v}</li>`).join('')}</ol>
       ${shown < steps.length ? btn('step', t('nextStep'), '', 'data-testid="step"') : ''}
-      ${run.kind === 'exam' || run.kind === 'prove' ? '' : btn('twin', t('twin'), '', 'data-testid="twin"')}</section>`;
+      ${run.kind === 'exam' || run.kind === 'prove' ? '' : `${btn('twin', t('twin'), '', 'data-testid="twin"')} ${it.kind === 'trap' ? '' : btn('easier', t('easier'), '', 'data-testid="easier"')}`}</section>`;
   }
 
   /* badges reward shown knowledge, never days in a row: mastery across strands and a mock better than the one before */
@@ -376,6 +387,38 @@
     const over = c.sure.n >= 5 && c.sure.ok / c.sure.n < 0.8, under = c.unsure.n >= 5 && c.unsure.ok / c.unsure.n > 0.8;
     return `<h2>${t('calibT')}</h2><p data-testid="calib">${t('conf_sure')}: ${t('rightW')} ${pc(c.sure)} (${c.sure.n})<br>${t('conf_unsure')}: ${t('rightW')} ${pc(c.unsure)} (${c.unsure.n})</p>${over ? `<p><small>${t('calibOver')}</small></p>` : under ? `<p><small>${t('calibUnder')}</small></p>` : ''}`;
   };
+  /* sharing is always the learner's own tap: plain text with no name and no scores, through the phone's share sheet,
+     or copied when there is none (the Android app's web view) */
+  const APP_URL = 'https://taimas8marrrat.github.io/Matesha/';
+  const toast = msg => { const el = document.createElement('p'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = msg; document.body.appendChild(el); setTimeout(() => el.remove(), 2600); };
+  async function share(text) {
+    try { if (navigator.share) { await navigator.share({ text, url: APP_URL }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(`${text}\n${APP_URL}`); toast(t('copied')); } catch (e) { toast(text); }
+  }
+  const plain = v => String(tx(v) ?? '').replace(/\^\(([^)]*)\)/g, '^$1');
+  const outOf = n => (li() === 1 ? `${t('ofTen')} ${n}` : `${n} ${t('ofTen')}`);
+  const vsLine = c => `${t('wasW')} <strong>${outOf(c.was)}</strong> · ${t('nowW')} <strong>${outOf(c.now)}</strong>`;
+  /* the topic map: every started topic in one of three states, by area */
+  const topicMap = () => {
+    const rows = Object.entries(STRANDS).map(([sid, name]) => { const list = TOPICS.filter(x => x.s === sid).map(x => [x, C.mapState3(S.topic[x.id], today())]).filter(([, st]) => st);
+      return list.length ? `<h3>${tx(name)} <small>${list.filter(([, st]) => st !== 'progress').length}/${TOPICS.filter(x => x.s === sid).length}</small></h3><ul class="tmap">${list.map(([x, st]) => `<li data-m="${st}">${btn('topic', tx(x.name), x.id)}</li>`).join('')}</ul>` : ''; }).join('');
+    const n = st => TOPICS.filter(x => C.mapState3(S.topic[x.id], today()) === st).length;
+    return `<section data-testid="topic-map"><h2>${t('mapH')}</h2><p class="tmap-legend">${['mastered', 'progress', 'review'].map(st => `<span data-m="${st}">${t('st_' + st)} ${n(st)}</span>`).join(' ')}</p>${rows || `<p>${t('mapEmpty')}</p>`}${more(`<p><small>${t('howMastery')}</small></p><p><small>${t('privacy')}</small></p>`)}</section>`;
+  };
+  /* "was 4 of 10, now 8 of 10": overall and the topics that grew most; never against anyone else */
+  const selfBlock = () => {
+    const all = C.selfAll(S.log), tops = TOPICS.map(x => [x, C.selfCompare(S.topic[x.id])]).filter(([, c]) => c && c.now > c.was).sort((a, b) => (b[1].now - b[1].was) - (a[1].now - a[1].was)).slice(0, 3);
+    if (!all && !tops.length) return '';
+    return `<section data-testid="self"><h2>${t('selfH')}</h2>${all ? `<p data-testid="self-all">${vsLine(all)}</p>` : ''}${tops.length ? `<ul>${tops.map(([x, c]) => `<li>${topicBtn(x.id)} <small>${outOf(c.was)} → ${outOf(c.now)}</small></li>`).join('')}</ul>` : ''}</section>`;
+  };
+  /* a weekly goal shared with friends: the invite is sent by the learner, the count is only their own part */
+  const groupBlock = () => {
+    const g = S.group;
+    if (!g) return `<section data-testid="group"><h2>${t('groupH')}</h2><p>${btn('group', t('groupStart'), '', 'data-testid="group-start"')}</p></section>`;
+    const left = 7 - C.daysBetween(g.from, today()), got = Object.values(S.topic).filter(r => r.mastered && r.at >= g.from).length;
+    return `<section data-testid="group"><h2>${t('groupH')}</h2><p>${t('groupMine')}: <strong>${Math.min(got, g.n)} / ${g.n}</strong>${left > 0 ? ` · ${t('daysLeft')}: ${left}` : ''}<br><progress max="${g.n}" value="${Math.min(got, g.n)}"></progress>${got >= g.n ? `<br>${t('groupDone')}` : ''}</p>
+      <p>${left > 0 ? btn('groupInvite', t('groupMore'), '', 'class="link"') : btn('group', t('groupAgain'), '', 'data-testid="group-start"')}</p></section>`;
+  };
   const Views = {
     /* a map of the whole app: what each tab is for, where the mock exam is, how a topic gets mastered */
     help() {
@@ -393,6 +436,7 @@
       const lastTest = S.diag.at(-1), weeklyDue = masteredCount() >= 2 && (!S.lastCheck || C.daysBetween(S.lastCheck, today()) >= 7);
       return `<section class="hero">${sprout()}<div><h1>${esc(S.name)}: ${rankName()}</h1><p>${t(msg)}</p></div></section>
         ${S.deadline < today() ? `<div data-block="tip" data-testid="deadline-past"><p>${t('deadlinePast')}</p><p>${btn('setup', t('changeDate'), '', 'data-testid="change-date"')}</p></div>` : ''}
+        ${view.pause ? `<div data-block="tip" data-testid="pause-note"><p>${t('pauseMsg')}</p></div>` : ''}
         ${late() ? `<div data-block="tip" data-testid="late"><p>${t('lateNight')}</p></div>` : ''}
         <div data-block="start">${btn('daily', t(away() >= 3 ? 'comeback' : 'start'), '', 'data-testid="start"')} ${btn('quick', t('quick'), '', 'data-testid="quick"')}</div>
         <section class="card status">
@@ -421,7 +465,9 @@
       const x = topic(view.id), gap = C.rootGap(S, TOPICS, x.id), seed = view.seed || 1;
       const examples = Gen.kinds(x.id).filter(k => k !== 'check').map((k, i) => { const r = seeded(seed * 10 + i + 1); return { ...window.Tidy.tidy(k === 'calc' ? G[x.id](r) : Gen.V[x.id][k](r)), kind: k }; });
       const kinds = [...new Set(examples.flatMap(e => e.wrong.map(w => w[1])))].filter(k => I18N.has('e_' + k));
+      const vs = C.selfCompare(S.topic[x.id]);
       return `<h1>${tx(x.name)}</h1><p><small>${[coreIds().has(x.id) ? t('core') : '', stateOf(x)].filter(Boolean).join(', ')}</small></p>
+        ${vs ? `<p data-testid="self-topic">${vsLine(vs)}</p>` : ''}${S.topic[x.id]?.mastered ? `<p>${btn('shareTopic', t('shareBtn'), x.id, 'data-testid="share-topic"')}</p>` : ''}
         ${x.need.length ? `<p>${t('needs')} ${x.need.map(topicBtn).join(' ')}</p>` : ''}
         ${gap ? `<p>${t('rootGap')} ${topicBtn(gap)}</p>` : ''}
         <h2>${t('rule')}</h2><p>${fmt(tx(x.rule))}</p><h2>${t('simple')}</h2><p>${esc(tx(x.simple))}</p>
@@ -485,10 +531,11 @@
     },
     progress() {
       const s = C.stats(S, today()), m = masteredCount(), st = C.stage(m), lo = C.STAGES[st], hi = C.STAGES[st + 1], w = weak().slice(0, 5), max = Math.max(1, ...s.days.map(d => d.n)), pc = v => (v === null ? '—' : v + '%');
-      return `<h1>${t('progress')}</h1><section class="hero">${sprout()}<div><h2>${esc(S.name)}: ${rankName()}</h2><p><small>${t('masteredN')}: ${m}${hi ? ` · ${t('nextStage')}: ${hi - m}` : ''}</small></p>${hi ? `<progress max="${hi - lo}" value="${m - lo}"></progress>` : ''}</div></section>
-        ${table(['', ''], [[t('tasksN'), s.tasks], [t('acc'), pc(s.accuracy)], [t('minTotal'), s.minutes], [t('retention'), pc(s.retention)], [t('hintShare'), pc(s.hints)], [t('weekDays'), `${C.weekDays(S.days, today())} / ${S.perWeek}`]])}
+      return `<h1>${t('progress')}</h1><section class="hero">${sprout()}<div><h2>${esc(S.name)}: ${rankName()}</h2><p><small>${t('masteredN')}: ${m}${hi ? ` · ${t('nextStage')}: ${hi - m}` : ''}</small></p>${hi ? `<progress max="${hi - lo}" value="${m - lo}"></progress>` : ''}${st ? `<br>${btn('shareStage', t('shareBtn'), '', 'class="link" data-testid="share-stage"')}` : ''}</div></section>
+        ${topicMap()}${selfBlock()}
+        ${table(['', ''], [[t('tasksN'), s.tasks], [t('acc'), pc(s.accuracy)], [t('minTotal'), s.minutes], [t('retention'), pc(s.retention)], [t('hintShare'), pc(s.hints)], [t('weekDays'), `${C.weekDays(S.days, today())} / ${S.perWeek}`], ...[['metLate', S.met.late], ['metFresh', S.met.fresh]].filter(([, v]) => v.n).map(([k, v]) => [t(k), `${v.ok} / ${v.n}`])])}
         ${calibBlock()}<h2>${t('last14')}</h2><div class="chart" role="img" aria-label="${t('last14')}">${s.days.map(d => `<div class="bar" title="${d.date}: ${d.n} ${t('tasksN')}, ${t('acc')} ${d.n ? Math.round(100 * d.ok / d.n) + '%' : '—'}"><span class="n">${d.n || ''}</span><span class="col" style="height:${Math.round(100 * d.n / max)}%"><span class="ok" style="height:${d.n ? Math.round(100 * d.ok / d.n) : 0}%"></span></span><span class="d">${d.date.slice(8)}</span></div>`).join('')}</div><p class="legend"><small><span class="sw all"></span> ${t('tasksN')} <span class="sw ok"></span> ${t('right').replace('!', '')}</small></p>
-        <h2>${t('byStrand')}</h2>${Object.entries(STRANDS).map(([id, name]) => { const all = TOPICS.filter(x => x.s === id), n = all.filter(x => S.topic[x.id]?.mastered).length; return `<p>${tx(name)}: ${n}/${all.length}<br><progress max="${all.length}" value="${n}"></progress></p>`; }).join('')}
+        ${groupBlock()}
         <h2>${t('weak')}</h2><ul>${w.length ? w.map(id => `<li>${topicBtn(id)} ${C.accuracy(S.topic[id].hist)}%</li>`).join('') : `<li>${t('none')}</li>`}</ul>
         <h2>${t('levels')}</h2><ul>${S.diag.map(d => `<li>${esc(d.date)}: ${d.level ? Number(d.level) : t('below')}</li>`).join('') || `<li>${t('none')}</li>`}</ul>
         <h2>${t('badges')}</h2><ul>${badges().map(([id, got]) => `<li data-got="${got}">${got ? '🏅' : '🔒'} ${t(id)}</li>`).join('')}</ul>
@@ -536,6 +583,17 @@
   }
 
   const actions = {
+    shareTopic: id => { const x = topic(id); if (x && S.topic[id]?.mastered) share(`${t('shareTopic')} «${tx(x.name)}». ${t('shareTail')}`); },
+    shareStage: () => share(`${t('shareStage')} «${rankName()}». ${t('shareTail')}`),
+    explain: () => { const it = run && run.items[run.i]; if (it) share([t('explainIntro'), plain(it.q), ...(it.steps || []).map(plain), `${t('answerW')}: ${it.a}`].join('\n')); },
+    together: () => { const it = run && run.items[run.i]; if (it) share(`${t('togetherIntro')}\n${plain(it.q)}`); },
+    group: () => { S.group = { n: 2, from: today() }; save(); render(); share(t('groupInvite')); }, groupInvite: () => share(t('groupInvite')),
+    pause: () => { run.live = false; go('today', { pause: true }); },
+    otherWay: () => { run.other = true; run.row = 0; render(); },
+    /* a smaller step: a task on the weakest prerequisite, or the basic type of this topic with its first move given */
+    easier: () => { const it = run.items[run.i], gap = C.rootGap(S, TOPICS, it.id), id = gap && G[gap] ? gap : it.id, task = window.Tidy.tidy(G[id](Math.random));
+      if (task.type === 'choice' && !task.options) task.options = options(task, 4, Math.random);
+      run.items.splice(run.i + 1, 0, { ...task, id, kind: 'calc', easy: true }); run.row = 0; advance(); },
     // (sharing text now starts with the week summary)
     lang: a => { S.ui = a; save(); render(); }, nav: a => go(a), daily: startDaily, placement: startPlacement, setup: () => { S.ready = false; render(); }, cancelSetup: () => { S.ready = true; render(); },
     quick: startQuick,
