@@ -1,6 +1,7 @@
 /* UI strings [ru, kk, en] */
 (function () {
   const D = {
+    langH: ['Язык', 'Тіл', 'Language'], dataH: ['Мои данные', 'Деректерім', 'My data'], goalH: ['Цель и расписание', 'Мақсат пен кесте', 'Goal and schedule'], helpH: ['Помощь', 'Көмек', 'Help'],
     themeH: ['Тема оформления', 'Безендіру', 'Theme'], th_auto: ['Как в телефоне', 'Телефондағыдай', 'Like the phone'], th_light: ['Светлая', 'Ашық', 'Light'], th_dark: ['Тёмная', 'Күңгірт', 'Dark'],
     tourAgain: ['Показать обучение', 'Оқытуды көрсету', 'Show the tour'], introAgain: ['Показать интро', 'Интроны көрсету', 'Show the intro'],
     resetAll: ['Сбросить все данные', 'Барлық деректі өшіру', 'Reset all data'], resetAsk: ['Удалить весь прогресс на этом устройстве? Это нельзя отменить из приложения.', 'Осы құрылғыдағы барлық үлгерімді өшіру керек пе? Мұны қолданбадан қайтару мүмкін емес.', 'Delete all progress on this device? This cannot be undone in the app.'],
@@ -88,7 +89,7 @@
     readyNote: ['Диапазон, а не обещание: темы и пробные объединены, неуверенность видна в ширине диапазона. Допущения проверим по твоим пробным.', 'Диапазон — уәде емес: тақырып пен сынақ біріктірілген. Болжамдарды сынақтарыңмен тексереміз.', 'A range, not a promise: topics and mocks combined, uncertainty shows in the width. The assumptions get checked against your mocks.'],
     biasH: ['Поправка по твоим пробным (баллы)', 'Сынақтарың бойынша түзету (балл)', 'Adjustment from your mocks (points)'], calibH: ['Данные для настройки оценки', 'Бағаны баптауға арналған дерек', 'Data for tuning the estimate'],
     calibTip: ['Нажми на поле, скопируй всё и отправь. Там нет имени, только пробные и результаты по темам.', 'Өрісті басып, бәрін көшіріп жібер. Атың жоқ, тек сынақтар мен тақырып нәтижелері.', 'Tap the box, copy everything and send it. No name inside, only mocks and topic results.'],
-    help: ['Как это работает', 'Қалай жұмыс істейді', 'How it works'], moreInfo: ['Подробнее', 'Толығырақ', 'More'], settingsH: ['Настройки и данные', 'Баптаулар мен деректер', 'Settings and data'], open: ['Открыть', 'Ашу', 'Open'], keysH: ['Символы для ответа', 'Жауап белгілері', 'Answer symbols'],
+    help: ['Как это работает', 'Қалай жұмыс істейді', 'How it works'], moreInfo: ['Подробнее', 'Толығырақ', 'More'], settingsH: ['Настройки', 'Баптаулар', 'Settings'], open: ['Открыть', 'Ашу', 'Open'], keysH: ['Символы для ответа', 'Жауап белгілері', 'Answer symbols'],
     saveBad: ['Не удаётся сохранить прогресс: память устройства заполнена. Сделай резервную копию.', 'Прогресс сақталмай жатыр: жад толы. Көшірме жаса.', 'Progress cannot be saved: storage is full. Make a backup.'],
     leave: ['Выйти', 'Шығу', 'Leave'],
     leaveAsk: ['Выйти? Прогресс этого занятия не потеряется, пробный тест придётся начать заново.', 'Шығу керек пе? Жаттығу прогресі сақталады, сынақ қайта басталады.', 'Leave? Practice progress is kept; a mock exam must be restarted.'],

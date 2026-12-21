@@ -84,6 +84,7 @@
     planTab: svg('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>'),
     exam: svg('<path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 17h8"/>'),
     progress: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+    gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
     help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>')
   };
   /* the character: a tree that grows through 5 stages with the rank, one branch per strand of knowledge the learner has mastered something in */
@@ -102,6 +103,8 @@
   /* state of a topic on the library path: locked, recommended, in progress, mastered, time to review */
   const mapState = (x, rec) => { const r = S.topic[x.id]; return r?.mastered ? (r.due <= today() ? 'due' : 'mastered') : r?.assumed ? 'mastered' : r?.hist.length ? 'progress' : rec.has(x.id) ? 'rec' : x.need.some(n => !C.known(S, n)) ? 'locked' : 'open'; };
 
+  /* settings sit behind a gear at the top of Today and Progress: language, theme and the backup are one tap away */
+  const gearBtn = () => btn('nav', ICONS.gear, 'settings', `class="gear" data-testid="nav-settings" aria-label="${t('settingsH')}"`);
   const mockDue = () => { if (!S.goal.includes('ent')) return false; const last = S.exams.filter(e => e.kind === 'prof').at(-1); return !last || C.daysBetween(last.date, today()) >= 7; };
   function go(name, extra = {}) { clearInterval(timer); if (run) run.live = false; view = { name, ...extra }; render(); window.scrollTo(0, 0); }
   /* theme: the learner's pick, or the phone's setting when there is none */
@@ -470,6 +473,19 @@
       <p>${left > 0 ? btn('groupInvite', t('groupMore'), '', 'class="link"') : btn('group', t('groupAgain'), '', 'data-testid="group-start"')}</p></section>`;
   };
   const Views = {
+    /* the most used first: language, theme, backup. Reset last and apart */
+    settings() {
+      const seg = (action, items, cur, id) => `<p class="seg-row" role="radiogroup">${items.map(([v, label]) => btn(action, label, v, `role="radio" data-testid="${id}-${v || 'auto'}" aria-checked="${cur === v}"`)).join('')}</p>`;
+      return `<h1>${t('settingsH')}</h1>
+        <section class="card set"><h2>${t('langH')}</h2>${seg('lang', [['ru', 'Русский'], ['kk', 'Қазақша'], ['en', 'English']], S.ui, 'lang')}
+        <h2>${t('themeH')}</h2>${seg('theme', ['', 'light', 'dark'].map(v => [v, t('th_' + (v || 'auto'))]), S.theme || '', 'theme')}</section>
+        <section class="card set"><h2>${t('dataH')}</h2><p class="pair">${btn('export', t('exp'), '', 'data-testid="export"')}<label class="btn-like">${t('imp')}<input type="file" accept=".json" data-import hidden></label></p></section>
+        <section class="card set"><h2>${t('goalH')}</h2><p>${btn('setup', t('setup'))}</p><p class="pair">${btn('placement', t('test'), '', 'data-testid="retake"')}${btn('alarm', t('alarm'))}</p></section>
+        <section class="card set"><h2>${t('helpH')}</h2><p>${btn('nav', t('help'), 'help', 'data-testid="nav-help"')}</p><p class="pair">${btn('tour', t('tourAgain'), '', 'data-testid="tour-again"')}${btn('intro', t('introAgain'), '', 'data-testid="intro-again"')}</p></section>
+        <details class="more"><summary>${t('links')} (${S.links.length})</summary><ul>${S.links.map((u, i) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a> ${btn('unlink', t('del'), i)}</li>`).join('')}</ul>
+        <form data-form="link"><input name="url" type="url" placeholder="https://" required><button>${t('add')}</button></form></details>
+        <p class="reset">${btn('reset', t('resetAll'), '', 'data-testid="reset" class="danger"')}</p>`;
+    },
     /* a map of the whole app: what each tab is for, where the mock exam is, how a topic gets mastered */
     help() {
       S.helped = true; save();
@@ -484,7 +500,7 @@
       const msg = doneToday ? 'm_done' : !lastDay() ? 'm_new' : away() >= 3 ? 'm_back' : due().length ? 'm_due' : 'm_go';
       const pace = pr && (pr.gap < 0 ? `${t('behind')} ${-pr.gap}` : pr.gap > 0 ? `${t('ahead')} ${pr.gap}` : t('onTrack'));
       const lastTest = S.diag.at(-1), weeklyDue = masteredCount() >= 2 && (!S.lastCheck || C.daysBetween(S.lastCheck, today()) >= 7);
-      return `<section class="hero">${sprout()}<div><h1>${esc(S.name)}: ${rankName()}</h1><p>${t(msg)}</p></div></section>
+      return `<section class="hero">${sprout()}<div><h1>${esc(S.name)}: ${rankName()}</h1><p>${t(msg)}</p></div>${gearBtn()}</section>
         ${S.deadline < today() ? `<div data-block="tip" data-testid="deadline-past"><p>${t('deadlinePast')}</p><p>${btn('setup', t('changeDate'), '', 'data-testid="change-date"')}</p></div>` : ''}
         ${view.pause ? `<div data-block="tip" data-testid="pause-note"><p>${t('pauseMsg')}</p></div>` : ''}
         ${late() ? `<div data-block="tip" data-testid="late"><p>${t('lateNight')}</p></div>` : ''}
@@ -581,7 +597,7 @@
     },
     progress() {
       const s = C.stats(S, today()), m = masteredCount(), st = C.stage(m), lo = C.STAGES[st], hi = C.STAGES[st + 1], w = weak().slice(0, 5), max = Math.max(1, ...s.days.map(d => d.n)), pc = v => (v === null ? '—' : v + '%');
-      return `<h1>${t('progress')}</h1><section class="hero">${sprout()}<div><h2>${esc(S.name)}: ${rankName()}</h2><p><small>${t('masteredN')}: ${m}${hi ? ` · ${t('nextStage')}: ${hi - m}` : ''}</small></p>${hi ? `<progress max="${hi - lo}" value="${m - lo}"></progress>` : ''}${st ? `<br>${btn('shareStage', t('shareBtn'), '', 'class="link" data-testid="share-stage"')}` : ''}</div></section>
+      return `<div class="h-row"><h1>${t('progress')}</h1>${gearBtn()}</div><section class="hero">${sprout()}<div><h2>${esc(S.name)}: ${rankName()}</h2><p><small>${t('masteredN')}: ${m}${hi ? ` · ${t('nextStage')}: ${hi - m}` : ''}</small></p>${hi ? `<progress max="${hi - lo}" value="${m - lo}"></progress>` : ''}${st ? `<br>${btn('shareStage', t('shareBtn'), '', 'class="link" data-testid="share-stage"')}` : ''}</div></section>
         ${topicMap()}${selfBlock()}
         ${table(['', ''], [[t('tasksN'), s.tasks], [t('acc'), pc(s.accuracy)], [t('minTotal'), s.minutes], [t('retention'), pc(s.retention)], [t('hintShare'), pc(s.hints)], [t('weekDays'), `${C.weekDays(S.days, today())} / ${S.perWeek}`], ...[['metLate', S.met.late], ['metFresh', S.met.fresh]].filter(([, v]) => v.n).map(([k, v]) => [t(k), `${v.ok} / ${v.n}`])])}
         ${calibBlock()}<h2>${t('last14')}</h2><div class="chart" role="img" aria-label="${t('last14')}">${s.days.map(d => `<div class="bar" title="${d.date}: ${d.n} ${t('tasksN')}, ${t('acc')} ${d.n ? Math.round(100 * d.ok / d.n) + '%' : '—'}"><span class="n">${d.n || ''}</span><span class="col" style="height:${Math.round(100 * d.n / max)}%"><span class="ok" style="height:${d.n ? Math.round(100 * d.ok / d.n) : 0}%"></span></span><span class="d">${d.date.slice(8)}</span></div>`).join('')}</div><p class="legend"><small><span class="sw all"></span> ${t('tasksN')} <span class="sw ok"></span> ${t('right').replace('!', '')}</small></p>
@@ -589,16 +605,7 @@
         <h2>${t('weak')}</h2><ul>${w.length ? w.map(id => `<li>${topicBtn(id)} ${C.accuracy(S.topic[id].hist)}%</li>`).join('') : `<li>${t('none')}</li>`}</ul>
         <h2>${t('levels')}</h2><ul>${S.diag.map(d => `<li>${esc(d.date)}: ${d.level ? Number(d.level) : t('below')}</li>`).join('') || `<li>${t('none')}</li>`}</ul>
         <h2>${t('badges')}</h2><ul>${badges().map(([id, got]) => `<li data-got="${got}">${got ? '🏅' : '🔒'} ${t(id)}</li>`).join('')}</ul>
-        <p>${btn('nav', t('weekH'), 'week', 'data-testid="to-week"')}</p>
-        <details class="more" data-testid="settings" ${view.set ? 'open' : ''}><summary>${t('settingsH')}</summary>
-        <p>${btn('nav', t('help'), 'help', 'data-testid="nav-help"')}</p>
-        <h2>${t('themeH')}</h2><p class="seg-row" role="radiogroup">${['', 'light', 'dark'].map(v => btn('theme', t('th_' + (v || 'auto')), v, `role="radio" data-testid="theme-${v || 'auto'}" aria-checked="${(S.theme || '') === v}"`)).join('')}</p>
-        <p>${btn('tour', t('tourAgain'), '', 'data-testid="tour-again"')} ${btn('intro', t('introAgain'), '', 'data-testid="intro-again"')}</p>
-        <p>${btn('setup', t('setup'))} ${btn('placement', t('test'), '', 'data-testid="retake"')}</p><p>${LANGS.map(l => btn('lang', l.toUpperCase(), l)).join(' ')}</p>
-        <h2>${t('links')}</h2><ul>${S.links.map((u, i) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a> ${btn('unlink', t('del'), i)}</li>`).join('')}</ul>
-        <form data-form="link"><input name="url" type="url" placeholder="https://" required><button>${t('add')}</button></form>
-        <p>${btn('alarm', t('alarm'))} ${btn('export', t('exp'))}</p><p><label>${t('imp')} <input type="file" accept=".json" data-import></label></p>
-        <p>${btn('reset', t('resetAll'), '', 'data-testid="reset" class="danger"')}</p></details>`;
+        <p>${btn('nav', t('weekH'), 'week', 'data-testid="to-week"')}</p>`;
     }
   };
 
@@ -650,7 +657,7 @@
     // (sharing text now starts with the week summary)
     lang: a => { S.ui = a; save(); render(); }, nav: a => go(a), daily: startDaily, placement: startPlacement, setup: () => { S.ready = false; render(); }, cancelSetup: () => { S.ready = true; render(); },
     quick: startQuick,
-    theme: a => { S.theme = ['light', 'dark'].includes(a) ? a : null; view.set = true; save(); render(); },
+    theme: a => { S.theme = ['light', 'dark'].includes(a) ? a : null; save(); render(); },
     tour: () => { S.toured = false; save(); go('today'); },
     intro: () => { S.intro = false; S.toured = false; save(); go('today'); },
     /* everything on this device goes, except the language; the old save stays in .bak like before an import */
