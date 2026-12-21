@@ -1,6 +1,7 @@
 /* UI strings [ru, kk, en] */
 (function () {
   const D = {
+    gradeQ: ['Твой класс', 'Сыныбың', 'Your grade'], uniG: ['Вуз / колледж', 'ЖОО / колледж', 'College / uni'], goalQ: ['Твоя цель', 'Мақсатың', 'Your goal'], whenQ: ['Когда и сколько', 'Қашан және қанша', 'When and how much'], back: ['Назад', 'Артқа', 'Back'],
     moreSet: ['Ещё: дни, цель в баллах, напоминание', 'Тағы: күндер, мақсатты балл, еске салу', 'More: days, target score, reminder'],
     min: ['мин', 'мин', 'min'], nowH: ['Сейчас изучаешь', 'Қазір оқып жатқан тақырып', 'Learning now'], ent: ['ЕНТ', 'ҰБТ', 'UNT'], tPlan: ['тем плана', 'жоспар тақырыбы', 'plan topics'], tToday: ['сегодня', 'бүгін', 'today'], tDays: ['дней недели', 'апта күні', 'days this week'],
     langH: ['Язык', 'Тіл', 'Language'], dataH: ['Мои данные', 'Деректерім', 'My data'], goalH: ['Цель и расписание', 'Мақсат пен кесте', 'Goal and schedule'], helpH: ['Помощь', 'Көмек', 'Help'],
