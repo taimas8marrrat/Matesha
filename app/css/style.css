@@ -9,7 +9,7 @@
   --text: #16261f;
   --muted: #4b6a5b;
   --line: #cfe5d8;
-  --accent: #1f8a65;
+  --accent: #1a7d5c; /* one tone darker than the icon green #1f8a65: white text 5.1:1 (AA) */
   --accent-text: #ffffff;
   --accent-soft: #d5f0e3;
   --ok: #1f7a3a;
