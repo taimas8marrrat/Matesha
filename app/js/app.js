@@ -414,6 +414,37 @@
     try { if (navigator.share) { await navigator.share({ text, url: APP_URL }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(`${text}\n${APP_URL}`); toast(t('copied')); } catch (e) { toast(text); }
   }
+  /* a share card as a picture: the tree, what was mastered and the slogan. No name, no score, nothing to compare */
+  const loadImg = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
+  async function cardPng(kicker, title) {
+    const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), font = getComputedStyle(document.body).fontFamily || 'sans-serif';
+    g.fillStyle = '#f1f8f4'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#d5f0e3'; g.beginPath(); g.arc(W / 2, 470, 330, 0, Math.PI * 2); g.fill();
+    const tree = sprout().replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="720" height="600" ').replace('>', '><style>path{fill:none;stroke-linecap:round}.trunk{stroke:#8d6e4c;stroke-width:3}.ground{stroke:#cfe5d8;stroke-width:3}.leaf{fill:#2f9e44}.leaf.dim{fill:#cfe5d8}.fruit{fill:#f59f00}</style>');
+    try { g.drawImage(await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(tree)), W / 2 - 360, 150, 720, 600); } catch (e) { /* the card still works without the tree */ }
+    g.textAlign = 'center'; g.fillStyle = '#4b6a5b'; g.font = `600 44px ${font}`; g.fillText(kicker, W / 2, 870);
+    g.fillStyle = '#1a7d5c'; let size = 84; g.font = `800 ${size}px ${font}`;
+    const words = String(title).split(/\s+/), lines = []; let line = '';
+    for (const w of words) { const tryL = line ? line + ' ' + w : w; if (g.measureText(tryL).width > W - 160 && line) { lines.push(line); line = w; } else line = tryL; }
+    lines.push(line); if (lines.length > 3) { size = 64; g.font = `800 ${size}px ${font}`; }
+    lines.slice(0, 4).forEach((l, i) => g.fillText(l, W / 2, 970 + i * size * 1.15));
+    g.fillStyle = '#4b6a5b'; g.font = `500 38px ${font}`; g.fillText(t('slogan'), W / 2, H - 130);
+    g.fillStyle = '#1a7d5c'; g.font = `800 46px ${font}`; g.fillText('Matesha', W / 2, H - 70);
+    return new Promise(ok => c.toBlob(ok, 'image/png'));
+  }
+  const b64 = blob => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
+  async function shareCard(text, kicker, title) {
+    let blob = null; try { blob = await cardPng(kicker, title); } catch (e) {}
+    if (!blob) return share(text);
+    const P = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins;
+    if (P && P.Share && P.Filesystem) {   // Android app: the picture goes to the cache folder, then to the system share sheet
+      try { const f = await P.Filesystem.writeFile({ path: 'matesha-card.png', data: await b64(blob), directory: 'CACHE' }); await P.Share.share({ text: `${text}\n${APP_URL}`, files: [f.uri], dialogTitle: t('shareBtn') }); return; }
+      catch (e) { if (/cancel/i.test(String(e && e.message))) return; return share(text); }
+    }
+    const file = new File([blob], 'matesha.png', { type: 'image/png' });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: `${text}\n${APP_URL}` }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    download('matesha.png', blob, 'image/png'); toast(t('imgSaved'));
+  }
   const plain = v => String(tx(v) ?? '').replace(/\^\(([^)]*)\)/g, '^$1');
   const outOf = n => (li() === 1 ? `${t('ofTen')} ${n}` : `${n} ${t('ofTen')}`);
   const vsLine = c => `${t('wasW')} <strong>${outOf(c.was)}</strong> · ${t('nowW')} <strong>${outOf(c.now)}</strong>`;
@@ -605,8 +636,8 @@
   }
 
   const actions = {
-    shareTopic: id => { const x = topic(id); if (x && S.topic[id]?.mastered) share(`${t('shareTopic')} «${tx(x.name)}». ${t('shareTail')}`); },
-    shareStage: () => share(`${t('shareStage')} «${rankName()}». ${t('shareTail')}`),
+    shareTopic: id => { const x = topic(id); if (x && S.topic[id]?.mastered) shareCard(`${t('shareTopic')} «${tx(x.name)}». ${t('shareTail')}`, t('cardTopic'), tx(x.name)); },
+    shareStage: () => shareCard(`${t('shareStage')} «${rankName()}». ${t('shareTail')}`, t('cardStage'), rankName()),
     explain: () => { const it = run && run.items[run.i]; if (it) share([t('explainIntro'), plain(it.q), ...(it.steps || []).map(plain), `${t('answerW')}: ${it.a}`].join('\n')); },
     together: () => { const it = run && run.items[run.i]; if (it) share(`${t('togetherIntro')}\n${plain(it.q)}`); },
     group: () => { S.group = { n: 2, from: today() }; save(); render(); share(t('groupInvite')); }, groupInvite: () => share(t('groupInvite')),
