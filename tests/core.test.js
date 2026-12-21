@@ -367,3 +367,24 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
   assert.strictEqual(C.selfAll({ '2026-12-01': { n: 12, ok: 4 } }), null, 'one day cannot be compared with itself');
   console.log('OK topic map, self comparison, metrics');
 }
+
+/* sketchnote lessons: every lesson builds in every language, its topics exist, its mistake links point at real steps */
+{
+  const Sketch = require('../app/js/sketch.js'), SL = require('../app/js/lessons.js');
+  const ids = new Set(TOPICS.map(x => x.id));
+  for (const x of SL.LIST) {
+    for (const lang of [0, 1, 2]) {
+      const B = Sketch.builder((s, size) => [...s].length * size * 0.5);
+      x.draw(B, lang);
+      assert.ok(B.steps.length >= 4 && B.steps.length <= 7, `${x.id}: 4–7 blocks`);
+      assert.ok(B.steps.every(s => s.els.length && s.focus >= 0 && s.focus <= x.height), `${x.id}: every block draws inside the page`);
+      for (const [k, st] of Object.entries(x.traps)) assert.ok(st > 0 && st < B.steps.length, `${x.id}: trap ${k} → step ${st}`);
+    }
+    for (const id of x.topics) { assert.ok(ids.has(id), `${x.id}: topic ${id} exists`); assert.strictEqual(SL.forTopic(id), x); }
+    assert.ok(x.title.length === 3 && x.title.every(Boolean), `${x.id}: title in ru/kk/en`);
+  }
+  assert.strictEqual(SL.stepFor('quad', 'vieta'), 4);
+  assert.strictEqual(SL.stepFor('quad', 'nothing'), 0);
+  assert.strictEqual(SL.forTopic('order'), null);
+  console.log(`OK sketchnote lessons: ${SL.LIST.length}`);
+}

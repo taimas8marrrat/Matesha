@@ -351,7 +351,7 @@
     const shown = Math.min(run.step + 1, steps.length);
     return `<section data-testid="review"><h2>${t('reviewT')}</h2>
       ${a.input === null ? '' : `<p>${t('yours')}: ${/^(yes|no|e:)/.test(String(a.input)) ? optionLabel(a.input) : esc(a.input)}</p>`}
-      ${cause ? `<p><strong>${t('e_' + cause)}</strong></p>` : a.input === null ? '' : run.tag ? `<p>${t('tag_' + run.tag)}</p>` : `<p>${t('whereQ')} ${['read', 'rule', 'calc'].map(k => btn('tag', t('s_' + k), k)).join(' ')}</p>`}
+      ${cause ? `<p><strong>${t('e_' + cause)}</strong>${lessonOf(it.id) ? ` ${lessonBtn(it.id, cause, SL.words.watch[li()])}` : ''}</p>` : a.input === null ? '' : run.tag ? `<p>${t('tag_' + run.tag)}</p>` : `<p>${t('whereQ')} ${['read', 'rule', 'calc'].map(k => btn('tag', t('s_' + k), k)).join(' ')}</p>`}
       <ol>${steps.slice(0, shown).map(v => `<li>${v}</li>`).join('')}</ol>
       ${shown < steps.length ? btn('step', t('nextStep'), '', 'data-testid="step"') : ''}
       ${run.kind === 'exam' || run.kind === 'prove' ? '' : `${btn('twin', t('twin'), '', 'data-testid="twin"')} ${it.kind === 'trap' ? '' : btn('easier', t('easier'), '', 'data-testid="easier"')}`}</section>`;
@@ -362,6 +362,10 @@
   const bossReady = g => { const core = TOPICS.filter(x => x.g === g && x.core && G[x.id]); return core.length && core.every(x => C.known(S, x.id)); };
 
   const topicBtn = id => btn('topic', tx(topic(id).name), id);
+  /* sketchnote lessons (lessons.js): drawn over the current screen, so a run in progress is never lost */
+  const SL = window.SketchLessons, lessonOf = id => (SL && window.Sketch ? SL.forTopic(id) : null);
+  const lessonBtn = (id, key = '', label = SL && SL.words.lesson[li()]) => (lessonOf(id) ? btn('lesson', `✎ ${esc(label)}`, key ? `${id}:${key}` : id, `class="link" data-testid="lesson-${key ? 'err' : 'open'}"`) : '');
+  const openLesson = (id, key) => { const x = lessonOf(id); if (x) window.Sketch.open(x, { lang: li(), start: SL.stepFor(id, key), labels: SL.labels(li()), title: x.title[li()] || x.title[0] }); };
   /* design: explanations and notes are tucked behind one collapsed "More" so screens stay clean */
   const more = (html, label = t('moreInfo')) => (html.replace(/<[^>]*>|\s/g, '') ? `<details class="more"><summary>${label}</summary>${html}</details>` : '');
   /* which plan topics were moved up because the last mocks lost points there */
@@ -532,6 +536,7 @@
     lib() {
       const grades = [...new Set(TOPICS.map(x => x.g))].sort((a, b) => a - b), g = view.g || Math.min(12, Math.max(4, S.grade)), rec = new Set(route().slice(0, 3).map(x => x.id));
       return `<h1>${t('lib')}</h1><p class="grades">${grades.map(n => btn('grade', n === 12 ? t('g_uni') : String(n), n, `data-testid="grade-${n}" ${n === g ? 'aria-current="true"' : ''}`)).join(' ')}</p>
+        ${SL && window.Sketch ? `<h2>${esc(SL.words.all[li()])}</h2><p class="lessons" data-testid="lessons">${SL.LIST.map(x => btn('lesson', `✎ ${esc(x.title[li()] || x.title[0])}`, x.topics[0], `data-testid="lesson-${x.id}"`)).join(' ')}</p>` : ''}
         ${Object.entries(STRANDS).map(([sid, name]) => { const list = TOPICS.filter(x => x.g === g && x.s === sid); return list.length ? `<h2>${tx(name)}</h2><ul class="path">${list.map(x => `<li data-state="${mapState(x, rec)}" ${coreIds().has(x.id) ? 'data-core="true"' : ''}>${btn('topic', tx(x.name), x.id, `data-testid="topic-${x.id}"`)} <small>${[coreIds().has(x.id) ? t('core') : '', stateOf(x)].filter(Boolean).join(', ')}</small></li>`).join('')}</ul>` : ''; }).join('')}
         ${more(`<h2>${t('principles')}</h2><ol>${[1, 2, 3, 4, 5].map(i => `<li>${t('p' + i)}</li>`).join('')}</ol>`)}`;
     },
@@ -540,7 +545,7 @@
       const examples = Gen.kinds(x.id).filter(k => k !== 'check').map((k, i) => { const r = seeded(seed * 10 + i + 1); return { ...window.Tidy.tidy(k === 'calc' ? G[x.id](r) : Gen.V[x.id][k](r)), kind: k }; });
       const kinds = [...new Set(examples.flatMap(e => e.wrong.map(w => w[1])))].filter(k => I18N.has('e_' + k));
       const vs = C.selfCompare(S.topic[x.id]);
-      return `<h1>${tx(x.name)}</h1><p><small>${[coreIds().has(x.id) ? t('core') : '', stateOf(x)].filter(Boolean).join(', ')}</small></p>
+      return `<h1>${tx(x.name)}</h1><p><small>${[coreIds().has(x.id) ? t('core') : '', stateOf(x)].filter(Boolean).join(', ')}</small></p>${lessonOf(x.id) ? `<p>${lessonBtn(x.id)}</p>` : ''}
         ${vs ? `<p data-testid="self-topic">${vsLine(vs)}</p>` : ''}${S.topic[x.id]?.mastered ? `<p>${btn('shareTopic', t('shareBtn'), x.id, 'data-testid="share-topic"')}</p>` : ''}
         ${x.need.length ? `<p>${t('needs')} ${x.need.map(topicBtn).join(' ')}</p>` : ''}
         ${gap ? `<p>${t('rootGap')} ${topicBtn(gap)}</p>` : ''}
@@ -687,7 +692,10 @@
     twin: () => { const it = run.items[run.i]; if (it.kind === 'trap') { const tr = trap(it.id); if (tr) run.items.splice(run.i + 1, 0, tr); return advance(); } const make2 = it.kind === 'calc' || !it.kind ? G[it.id] : it.kind === 'check' ? r => Gen.check(it.id, r) : Gen.V[it.id][it.kind]; const task = window.Tidy.tidy(make2(Math.random)); if (task.type === 'choice' && !task.options) task.options = options(task, 4, Math.random);
       run.items.splice(run.i + 1, 0, { ...task, id: it.id, kind: it.kind || 'calc' }); advance(); },
     prove: a => startRun('prove', Array.from({ length: 5 }, (_, i) => { const k = ['calc', 'word', 'rev', 'calc', 'graph'][i], have = Gen.kinds(a).includes(k) ? k : 'calc'; const task = window.Tidy.tidy(have === 'calc' ? G[a](Math.random) : Gen.V[a][have](Math.random)); if (task.type === 'choice') task.options = options(task, 4, Math.random); return { ...task, id: a, kind: have }; }), { topic: a }),
-    topic: a => go('topic', { id: a }), practise: a => startRun('practice', cycle([a], 8), { lesson: a }),
+    topic: a => go('topic', { id: a }),
+    /* the first practice of a topic with a lesson opens the lesson first; later the learner opens it by hand */
+    practise: a => { startRun('practice', cycle([a], 8), { lesson: a }); const x = lessonOf(a); if (x && !(S.seenLessons || {})[x.id] && !(S.topic[a]?.hist.length)) { S.seenLessons = { ...(S.seenLessons || {}), [x.id]: 1 }; save(); openLesson(a); } },
+    lesson: a => { const [id, key] = String(a).split(':'); openLesson(id, key); },
     exam: startExam, boss: a => { const ids = TOPICS.filter(x => x.g === +a && G[x.id]).map(x => x.id); startRun('boss', cycle(ids, 10), { grade: +a }); },
     unlink: a => { S.links.splice(+a, 1); save(); render(); },
     export: () => download(`matesha-${today()}.json`, JSON.stringify(S), 'application/json'),

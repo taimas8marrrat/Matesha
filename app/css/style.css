@@ -505,3 +505,16 @@ button.now[data-action=topic] { display: flex; width: 100%; min-height: 0; color
 .tiles small { font-size: .78rem; }
 .tiles i { display: block; height: 5px; margin-top: 6px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
 .tiles u { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
+
+/* sketchnote lessons (js/sketch.js): a full-screen page over the current screen, one bar of controls at the bottom */
+@font-face { font-family: 'Pangolin'; src: url(../fonts/pangolin.woff2) format('woff2'); font-display: swap; } /* OFL, fonts/OFL-pangolin.txt; subset: Russian, Kazakh, Latin, maths */
+.sketch { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--surface); }
+.sketch canvas { flex: 1; width: 100%; min-height: 0; display: block; touch-action: manipulation; cursor: pointer; }
+.sketch .sk-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
+.sketch .sk-dots { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.sketch .sk-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.sketch .sk-dots i.on { background: var(--accent); }
+.sketch button { width: auto; margin: 0; min-height: 44px; white-space: nowrap; flex: none; border: 0; border-radius: 14px; padding: 0 18px; font: 600 15px var(--font); cursor: pointer; background: var(--accent-soft); color: var(--accent); }
+.sketch .sk-next { background: var(--accent); color: var(--accent-text); }
+.sketch .sk-x { padding: 0 14px; font-size: 22px; background: transparent; color: var(--muted); }
+.lessons { display: flex; flex-wrap: wrap; gap: 8px; }
