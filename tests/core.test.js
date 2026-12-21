@@ -370,13 +370,14 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
 
 /* sketchnote lessons: every lesson builds in every language, its topics exist, its mistake links point at real steps */
 {
-  const Sketch = require('../app/js/sketch.js'), SL = require('../app/js/lessons.js');
+  const Sketch = require('../app/js/sketch.js'), SL = require('../app/js/lessons.js'); require('../app/js/lessons2.js');
   const ids = new Set(TOPICS.map(x => x.id));
   for (const x of SL.LIST) {
     for (const lang of [0, 1, 2]) {
       const B = Sketch.builder((s, size) => [...s].length * size * 0.5);
       x.draw(B, lang);
       assert.ok(B.steps.length >= 4 && B.steps.length <= 7, `${x.id}: 4–7 blocks`);
+      assert.ok(B.steps.every((s, i) => !i || s.focus >= B.steps[i - 1].focus - 300), `${x.id}: blocks go down the page`);
       assert.ok(B.steps.every(s => s.els.length && s.focus >= 0 && s.focus <= x.height), `${x.id}: every block draws inside the page`);
       for (const [k, st] of Object.entries(x.traps)) assert.ok(st > 0 && st < B.steps.length, `${x.id}: trap ${k} → step ${st}`);
     }

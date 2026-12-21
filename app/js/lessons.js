@@ -223,6 +223,7 @@
   const byTopic = {}; LIST.forEach(x => x.topics.forEach(id => { byTopic[id] = x; }));
   const api = {
     LIST,
+    add(x) { LIST.push(x); x.topics.forEach(id => { byTopic[id] = x; }); },
     forTopic: id => byTopic[id] || null,
     /* the step that explains a mistake, or the first step */
     stepFor: (id, key) => { const x = byTopic[id]; return (x && key && x.traps[key]) || 0; },

@@ -18,6 +18,7 @@
 
 - `app/js/sketch.js` — движок: ручка, маркер, буквы, камера, окно урока.
 - `app/js/lessons.js` — уроки: `quad` (quad, disc), `angles`, `system`, `percent`, `prog` (arith, geom).
+- `app/js/lessons2.js` — ещё 12 по баллам ЕНТ: `sysineq`, `sysexp`, `rounds`, `trig`, `stereo`, `volume`, `powers`, `integral`, `quadri`, `vectors`, `deriv`, `parabola`. Подключаются через `SketchLessons.add`.
 - `app/fonts/pangolin.woff2` — шрифт Pangolin (OFL, `fonts/OFL-pangolin.txt`), урезан до русского, казахского, латиницы и знаков математики: 47 КБ. Греческие буквы, ₁₂, →, ⁿ рисуются системным шрифтом; √ рисуется рукой, чтобы черта накрывала подкоренное.
 - Тест: `tests/core.test.js` → «sketchnote lessons».
 
