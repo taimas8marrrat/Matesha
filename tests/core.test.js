@@ -389,3 +389,32 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
   assert.strictEqual(SL.forTopic('order'), null);
   console.log(`OK sketchnote lessons: ${SL.LIST.length}`);
 }
+
+/* answers checked a second way, not by the formula of the generator */
+{
+  const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, `${m}: ${a} is not ${b}`);
+  const SUB = '₀₁₂₃₄₅₆₇₈₉', log = (base, x) => Math.log(+x) / Math.log(base);
+  const seen = new Set();
+  for (let i = 0; i < 4000; i++) {
+    const task = Gen.G.logprops(r), m = task.q[0].replace('Вычисли: ', '').replace(/log([₀-₉]+)/g, (_, d) => 'L' + [...d].map(c => SUB.indexOf(c)).join('') + 'L').replace(/lg/g, 'L10L').match(/^(?:(\d+)·)?L(\d+)L (\d+) ([+−]) L(\d+)L (\d+)$/);
+    assert(m, task.q[0]); seen.add(task.q[0]);
+    near((+m[1] || 1) * log(+m[2], m[3]) + (m[4] === '+' ? 1 : -1) * log(+m[5], m[6]), +task.a, task.q[0]);
+  }
+  assert(seen.size > 15);
+  // "how many" is never negative
+  for (const id of Object.keys(Gen.G)) for (let i = 0; i < 1600; i++) {
+    const task = Gen.task(id, r, i % 8), q = [].concat(task.q)[0];
+    if (task.type === 'num' && /сколько/i.test(q)) assert(C.value(task.a) >= 0, `${id}: ${q} = ${task.a}`);
+  }
+  for (let i = 0; i < 20000; i++) { const q = Gen.V.sysineq.word(r), m = q.q[0].match(/(\d+)–(\d+) °C, ночью по плану (\d+)–(\d+)/); if (m) assert(+m[3] < +m[4], q.q[0]); }
+  // "choose everything equal to n": no wrong option is equal to n
+  for (let i = 0; i < 4000; i++) {
+    const it = Exam.multi(r, 'logs'), n = +it.q[0].split(' ').pop();
+    for (const o of it.options) { const m = o.match(/^(?:log_(\d+)|lg)\((\d+)\)$/); assert.strictEqual(Math.abs(log(+m[1] || 10, m[2]) - n) < 1e-9, it.a.includes(o), `${it.q[0]}: ${o}`); }
+  }
+  // a shown wrong answer is explained by its own mistake
+  for (let i = 0; i < 4000; i++) { const base = Gen.check('linear', r); if (base.a === 'no') assert(['transfer', 'noDivide'].includes(base.wrong[0][1])); }
+  for (const [a, i] of [['12000', '12 000'], ['1200000', '1 200 000 ₸'], ['-1400', '−1 400']]) assert(C.check({ type: 'num', a }, i), i);
+  assert(!C.check({ type: 'num', a: '1200' }, '12 00'));
+  console.log('OK answers checked a second way');
+}

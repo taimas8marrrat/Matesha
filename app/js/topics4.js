@@ -18,7 +18,7 @@
   /* ---- properties of logarithms ---- */
   const SUMS = [[10, 4, 25, 2], [10, 2, 5, 1], [10, 5, 20, 2], [6, 4, 9, 2], [6, 2, 18, 2], [6, 12, 3, 2], [12, 3, 48, 2], [12, 9, 16, 2], [2, 16, 2, 5], [3, 27, 3, 4], [5, 25, 5, 3]];
   const DIFFS = [[2, 48, 3, 4], [3, 54, 2, 3], [5, 250, 2, 3], [10, 5000, 5, 3], [6, 72, 2, 2], [2, 96, 3, 5], [3, 162, 2, 4]];
-  const POWS = [[2, 3, 6, 4, 2], [3, 2, 6, 4, 2], [2, 2, 12, 9, 4]];   // k·log_c A − log_c B ...
+  const POWS = [[2, 3, 6, 27, 3], [3, 2, 6, 4, 2], [2, 2, 12, 9, 4]];   // k·log_c A − log_c B ...
   add('logprops', 10, 'alg', 1, 'logs',
     L('Свойства логарифмов', 'Логарифм қасиеттері', 'Properties of logarithms'),
     L('log(ab) = log a + log b; log(a/b) = log a − log b; log aᵏ = k·log a. Основание у всех одно.', 'log(ab) = log a + log b; log(a/b) = log a − log b; log aᵏ = k·log a. Негізі бірдей болуы керек.', 'log(ab) = log a + log b; log(a/b) = log a − log b; log aᵏ = k·log a. The base must match.'),

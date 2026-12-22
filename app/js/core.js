@@ -11,6 +11,7 @@
     let v = String(s).trim().replace(/[−–—]/g, '-').replace(/^[a-zа-яё][\w₀-₉]*\s*=\s*/i, '').replace(/\s*[%°₸]$/, '').replace(/\s+[a-zа-яё]+\.?[²³]?$/i, '').replace(/,/g, '.').replace(/^\+/, '');
     const mixed = v.match(/^(-?)(\d+)\s+(\d+)\/(\d+)$/);            // 1 1/2
     if (mixed) return Number(mixed[4]) ? (mixed[1] ? -1 : 1) * (Number(mixed[2]) + Number(mixed[3]) / Number(mixed[4])) : NaN;
+    if (/^-?[1-9]\d{0,2}(?:\s\d{3})+(?:\.\d+)?$/.test(v)) v = v.replace(/\s/g, '');   // "12 000" is 12000
     if (/\d\s+\d/.test(v)) return NaN;                                // "2 3" is not 23
     v = v.replace(/\s/g, '');
     const m = v.match(/^(-?(?:\d+\.?\d*|\.\d+))(?:\/(-?(?:\d+\.?\d*|\.\d+)))?$/);
