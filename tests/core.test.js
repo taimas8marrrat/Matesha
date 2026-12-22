@@ -418,3 +418,12 @@ console.log('OK all:', Object.keys(Gen.G).length, 'generators, exam 40 tasks / 5
   assert(!C.check({ type: 'num', a: '1200' }, '12 00'));
   console.log('OK answers checked a second way');
 }
+/* the mistake notebook: a wrong answer stays in it with or without a confidence mark, only a right one without help removes it */
+{
+  const S = { mistakes: ['a'], fixed: 0, xp: 0 }, put = (id, o) => { C.notebook(S, id, o); return S.mistakes.join(); };
+  assert.strictEqual(put('b', { ok: false }), 'a,b'); assert.strictEqual(put('b', { ok: false }), 'a,b');
+  assert.strictEqual(put('c', { ok: false, sure: true }), 'c,a,b'); assert.deepStrictEqual([S.fixed, S.xp], [0, 0]);
+  assert.strictEqual(put('a', { ok: true, hint: true }), 'c,a,b'); assert.strictEqual(S.xp, 2);
+  assert.strictEqual(put('a', { ok: true, sure: true, fix: true }), 'c,b'); assert.deepStrictEqual([S.fixed, S.xp], [1, 7]);
+  console.log('OK mistake notebook');
+}

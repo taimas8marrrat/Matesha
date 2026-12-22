@@ -133,7 +133,11 @@
     document.documentElement.lang = S.ui || 'ru';
     document.body.dataset.view = !S.ui ? 'lang' : !S.ready && view.name !== 'quiz' ? 'setup' : view.name;
     $nav.hidden = !S.ready || view.name === 'quiz';
+    /* a tap on "sure", a hint or "more examples" redraws the screen: what is already typed must stay */
+    const box = $app.querySelector('[name=v]:not([disabled]), [name=note]'), typedIn = box && box.value, key = view.name === 'quiz' ? run && run.items[run.i] : view.id, same = key && key === render.key;
+    render.key = key;
     $app.innerHTML = !S.ui ? langView() : view.name === 'quiz' ? (run && run.live ? quizView() : '') : !S.ready ? setupView() : Views[view.name]();
+    if (same && typedIn) { const el = $app.querySelector(`[name=${box.name}]:not([disabled])`); if (el) el.value = typedIn; }
     $nav.innerHTML = ['today', 'lib', 'exam', 'planTab', 'progress'].map(n => btn('nav', `${ICONS[n]}<span>${t(n)}</span>`, n, `data-testid="nav-${n}" aria-label="${t(n)}" ${n === 'exam' ? `class="center" ${S.ready && mockDue() ? 'data-due="true"' : ''}` : ''} ${view.name === n ? 'aria-current="page"' : ''}`)).join('');
     introNext();
   }
@@ -293,13 +297,12 @@
     if (before.mastered && before.due <= today()) { S.review.n++; if (ok && !run.hint) S.review.ok++; }
     if (!ok && input !== null) { const w = it.wrong.find(([v]) => C.check({ ...it, a: v }, input)); if (w && I18N.has('e_' + w[1])) S.errKinds[w[1]] = (S.errKinds[w[1]] || 0) + 1; }
     const r = C.answer(S, it.id, ok, run.hint > 0, today(), it.kind);
-    if (!ok) { r.assumed = false; if (!S.mistakes.includes(it.id)) S.mistakes.push(it.id); }
+    if (!ok) r.assumed = false;
     /* metacognition: confidence is compared with the result. A confident error is the most useful one to fix,
        so it goes to the front of the notebook and comes up first in the next session */
     const cf = run.done.conf;
-    if (cf) { S.calib[cf].n++; if (ok) S.calib[cf].ok++; if (cf === 'sure' && !ok) S.mistakes = [it.id, ...S.mistakes.filter(x => x !== it.id)]; }
-    else if (!run.hint) { if (it.fix) S.fixed++; if (S.mistakes.includes(it.id)) S.mistakes = S.mistakes.filter(x => x !== it.id); S.xp += 5; }
-    else S.xp += 2;
+    if (cf) { S.calib[cf].n++; if (ok) S.calib[cf].ok++; }
+    C.notebook(S, it.id, { ok, hint: run.hint > 0, sure: cf === 'sure', fix: it.fix });
     save(); render();
   }
   /* a flash card's "I knew it" is confirmed by one task: self-rating alone tends to overestimate what is known */
@@ -553,7 +556,7 @@
       const msg = doneToday ? 'm_done' : !lastDay() ? 'm_new' : away() >= 3 ? 'm_back' : due().length ? 'm_due' : 'm_go';
       const pace = pr && (pr.gap < 0 ? `${t('behind')} ${-pr.gap}` : pr.gap > 0 ? `${t('ahead')} ${pr.gap}` : t('onTrack'));
       const lastTest = S.diag.at(-1), weeklyDue = masteredCount() >= 2 && (!S.lastCheck || C.daysBetween(S.lastCheck, today()) >= 7);
-      return `<section class="hero">${sprout()}<div><h1>${esc(S.name)}: ${rankName()}</h1><p>${t(msg)}</p></div>${gearBtn()}</section>
+      return `<section class="hero">${sprout()}<div><h1>${esc(S.name)}: ${rankName()}</h1><p>${t(msg)}</p>${S.why && !doneToday ? `<p data-testid="my-why"><small>${t('goalQ')}: ${esc(S.why)}</small></p>` : ''}</div>${gearBtn()}</section>
         ${S.deadline < today() ? `<div data-block="tip" data-testid="deadline-past"><p>${t('deadlinePast')}</p><p>${btn('setup', t('changeDate'), '', 'data-testid="change-date"')}</p></div>` : ''}
         ${view.pause ? `<div data-block="tip" data-testid="pause-note"><p>${t('pauseMsg')}</p></div>` : ''}
         ${late() ? `<div data-block="tip" data-testid="late"><p>${t('lateNight')}</p></div>` : ''}
@@ -713,7 +716,7 @@
     tour: () => { S.toured = false; save(); go('today'); },
     intro: () => { S.intro = false; S.toured = false; save(); go('today'); },
     /* everything on this device goes, except the language; the old save stays in .bak like before an import */
-    reset: () => { if (!confirm(t('resetAsk'))) return; try { localStorage.setItem(KEY + '.bak', JSON.stringify(S)); } catch (e) {} S = { ...fresh(), ui: S.ui }; save(); go('today'); },
+    reset: () => { if (!confirm(t('resetAsk'))) return; try { localStorage.setItem(KEY + '.bak', JSON.stringify(S)); } catch (e) {} S = { ...fresh(), ui: S.ui }; setupStep = 0; save(); go('today'); },
     later: () => { const [it] = run.items.splice(run.i, 1); it.sec = (it.sec || 0) + (Date.now() - run.at) / 1000; run.items.push(it); run.at = Date.now(); render(); },
     pick: a => { if (Date.now() - run.at > 350) submit(run.items[run.i].options[+a]); }, skip: () => { if (Date.now() - run.at > 350) submit(null); }, advance, hint: () => { run.hint++; render(); }, alt: () => { if (run) { run.alt = true; render(); } } /* stays on for the rest of the session */, conf: c => { if (run && !run.done && ['sure', 'unsure'].includes(c)) { run.conf = run.conf === c ? null : c; render(); } },
     grade: a => go('lib', { g: +a }), examples: a => { view.seed = +a; render(); }, flip: () => { view.open = true; render(); },

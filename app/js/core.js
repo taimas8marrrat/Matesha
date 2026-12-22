@@ -40,6 +40,14 @@
   const accuracy = h => (h && h.length ? Math.round(100 * h.reduce((a, b) => a + b, 0) / h.length) : null);
   /* mastery: 7 right out of the last 8 without help. Then it comes back on a growing schedule;
      two failed reviews in a row take mastery away. A hinted answer counts as not yet known. */
+/* the mistake notebook: a wrong answer goes in (a confident one to the front), only a right answer without help takes it out */
+  function notebook(S, id, { ok, hint, sure, fix }) {
+    const rest = S.mistakes.filter(x => x !== id);
+    if (!ok) { if (sure) S.mistakes = [id, ...rest]; else if (!S.mistakes.includes(id)) S.mistakes.push(id); return; }
+    if (hint) { S.xp += 2; return; }
+    if (fix) S.fixed++;
+    S.mistakes = rest; S.xp += 5;
+  }
   function answer(S, id, ok, hinted, today, kind) {
     const t = rec(S, id), good = ok && !hinted;
     // a right "is this correct?" answer is a coin flip, so it proves nothing
@@ -174,7 +182,7 @@
     return { review: Math.round(5 * k), learn: Math.round(8 * k), weak: Math.max(2, Math.round(3 * k)), comeback: false };
   }
 
-  const api = { selfCompare, selfAll, mapState3, mockMissed, INTERVALS, gapTo, STAGES, stage, weekDays, hours: Value.hours, coreSet, focus, dayStr, addDays, daysBetween, value, check, rec, accuracy, answer, known, rootGap, path, forecast, placementNext, placementLevel, streak, rank, mission };
+  const api = { notebook, selfCompare, selfAll, mapState3, mockMissed, INTERVALS, gapTo, STAGES, stage, weekDays, hours: Value.hours, coreSet, focus, dayStr, addDays, daysBetween, value, check, rec, accuracy, answer, known, rootGap, path, forecast, placementNext, placementLevel, streak, rank, mission };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
 
