@@ -362,7 +362,7 @@
     rev: r => { const lo = int(r, 3, 20), range = int(r, 5, 30);
       return n(L(`Наименьшее число ряда ${lo}, размах ${range}. Наибольшее?`, `Қатардың ең кіші саны ${lo}, ауқымы ${range}. Ең үлкені?`, `Smallest value ${lo}, range ${range}. Largest value?`), lo + range, [`${lo} + ${range}`], [[range - lo, 'sign']]); } });
   add('logic', {
-    word: r => { const total = int(r, 25, 35), a = int(r, 8, 14), b = int(r, 8, 14), both = int(r, 2, 6);
+    word: r => { const total = int(r, 28, 38), a = int(r, 8, 14), b = int(r, 8, 14), both = int(r, 2, 6);
       return n(L(`В классе ${total}. В футбол играют ${a}, в шахматы ${b}, в оба ${both}. Сколько не играют ни во что?`, `Сыныпта ${total}. Футбол ${a}, шахмат ${b}, екеуін де ${both}. Ештеңе ойнамайтыны неше?`, `Class of ${total}: ${a} play football, ${b} chess, ${both} both. How many play neither?`), total - (a + b - both), [`${a} + ${b} − ${both} = ${a + b - both}`, `${total} − ${a + b - both}`], [[total - a - b, 'twice']]); },
     rev: r => { const k = int(r, 3, 20);
       return n(L(`В мешке красных шаров: ${k}, синих: ${k + 2}. Сколько шаров взять вслепую, чтобы точно были два разных цвета?`, `Қапта ${k} қызыл, ${k + 2} көк шар. Екі түрлі түс болуы үшін қараусыз неше шар алу керек?`, `${k} red and ${k + 2} blue balls. How many to draw to be sure of two colours?`), k + 3, [`${k + 2} + 1`], [[2, 'read'], [k + 1]]); } });
@@ -394,9 +394,9 @@
   function check(id, r) {
     const base = G[id](r);
     if (base.type !== 'num') return null;
-    const bad = base.wrong.map(w => w[0]).filter(v => v !== base.a && !(Number.isFinite(+v) && +v === +base.a));
-    const right = !bad.length || r() < .5, shown = right ? base.a : bad[0];
-    return { type: 'choice', q: base.q.map(h => `${h} → ${shown}`), a: right ? 'yes' : 'no', options: ['yes', 'no'], wrong: [[right ? 'no' : 'yes', right ? 'read' : base.wrong[0][1]]], steps: [...base.steps, `= ${base.a}`], fig: base.fig };
+    const bad = base.wrong.filter(([v]) => v !== base.a && !(Number.isFinite(+v) && +v === +base.a));
+    const right = !bad.length || r() < .5, shown = right ? base.a : bad[0][0];
+    return { type: 'choice', q: base.q.map(h => `${h} → ${shown}`), a: right ? 'yes' : 'no', options: ['yes', 'no'], wrong: [[right ? 'no' : 'yes', right ? 'read' : bad[0][1]]], steps: [...base.steps, `= ${base.a}`], fig: base.fig };
   }
   const SEQUENCE = ['calc', 'calc', 'word', 'rev', 'calc', 'graph', 'word', 'check'];
   const kinds = id => ['calc', ...['word', 'rev', 'graph'].filter(k => V[id]?.[k]), ...(G[id](() => 0.5).type === 'num' ? ['check'] : [])];

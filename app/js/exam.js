@@ -32,7 +32,7 @@
     trig(r) { const one = int(r, 0, 1), v = one ? '1' : '1/2';
       const good = one ? ['tg 45°', 'sin 90°', 'cos 0°', 'ctg 45°'] : ['sin 30°', 'cos 60°', 'sin 150°'], bad = one ? ['sin 0°', 'cos 90°', 'tg 60°', 'sin 45°', 'cos 180°'] : ['cos 30°', 'sin 60°', 'tg 45°', 'cos 120°', 'sin 45°'];
       return { q: ['Все выражения, равные', 'Мынаған тең өрнектердің бәрі:', 'Everything equal to'].map(h => `${h} ${v}`), good: mix(r, good).slice(0, int(r, 1, 3)), bad: mix(r, bad) }; },
-    logs(r) { const n = int(r, 2, 5), good = [`log_2(${2 ** n})`, `log_3(${3 ** n})`, `lg(${10 ** n})`], bad = [`log_2(${2 * n})`, `log_3(${3 * n})`, `lg(${10 * n})`, `log_2(${2 ** (n + 1)})`, `log_${n}(${n})`];
+    logs(r) { const n = int(r, 2, 5), good = [`log_2(${2 ** n})`, `log_3(${3 ** n})`, `lg(${10 ** n})`], bad = [...(n === 2 ? [] : [`log_2(${2 * n})`]), `log_3(${3 * n})`, `lg(${10 * n})`, `log_2(${2 ** (n + 1)})`, `log_${n}(${n})`];
       return { q: ['Все выражения, равные', 'Мынаған тең өрнектердің бәрі:', 'Everything equal to'].map(h => `${h} ${n}`), good: mix(r, good).slice(0, int(r, 1, 3)), bad: mix(r, bad) }; }
   };
   function multi(r, id) {
